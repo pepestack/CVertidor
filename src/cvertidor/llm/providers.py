@@ -13,6 +13,7 @@ from langchain_core.messages import BaseMessage
 from langchain_core.runnables import Runnable, RunnableLambda
 
 from cvertidor.config import Settings, get_settings
+from cvertidor.llm import limits
 from cvertidor.llm.capabilities import openrouter_capabilities, pick_structured_method
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
@@ -91,6 +92,8 @@ def build_chat_model(
     settings = settings or get_settings()
     params = ROLE_PARAMS[role]
     retries = settings.llm_max_retries if max_retries is None else max_retries
+    # Espera su turno según el RPM del modelo, en vez de recibir un 429 por minuto
+    limiter = limits.rate_limiter(spec.model, settings.model_rpm.get(spec.model))
 
     if spec.provider == "openrouter":
         if not settings.openrouter_api_key:
@@ -107,6 +110,7 @@ def build_chat_model(
             max_tokens=params["max_tokens"],
             max_retries=retries,
             timeout=settings.llm_timeout,
+            rate_limiter=limiter,
             # Identifica la aplicación en las estadísticas de OpenRouter
             default_headers={"X-Title": "CVertidor"},
         )
@@ -125,6 +129,7 @@ def build_chat_model(
             thinking_level=google_thinking_level(role),
             max_retries=retries,
             timeout=settings.llm_timeout,
+            rate_limiter=limiter,
         )
 
     raise ModelConfigError(f"Proveedor desconocido: '{spec.provider}'. Use: {', '.join(PROVIDERS)}")
@@ -168,10 +173,13 @@ def _build_chain(
     settings = settings or get_settings()
     specs, _ = role_specs(role, settings)
     last = len(specs) - 1
-    # Solo el último modelo reintenta: ante un 429 los anteriores ceden de inmediato al respaldo
+    # Solo el último modelo reintenta: ante un 429 los anteriores ceden de inmediato al respaldo.
+    # Cada modelo va protegido: si agotó su cupo diario se salta, y sus fallos quedan registrados
+    # El último ya reintenta en el SDK; los anteriores reintentan aquí solo si sus respaldos se quedaron sin cupo
     return with_model_fallbacks([
-        adapt(build_chat_model(spec, role, settings, max_retries=None if i == last else 0,
-                               capabilities=capabilities), spec)
+        limits.guarded(adapt(build_chat_model(spec, role, settings, max_retries=None if i == last else 0,
+                                              capabilities=capabilities), spec), spec.model,
+                       fallbacks=[s.model for s in specs[i + 1:]], retries=0 if i == last else settings.llm_max_retries)
         for i, spec in enumerate(specs)
     ])
 

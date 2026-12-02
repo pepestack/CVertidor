@@ -41,6 +41,8 @@ from cvertidor.graph.edges import (
     route_entry,
 )
 from cvertidor.graph.state import AgentContext, AgentState
+from cvertidor.llm import limits
+from cvertidor.observability import ResourceSample, classify_error
 
 NodeFn = Callable[[AgentState, AgentContext], dict]
 
@@ -68,25 +70,35 @@ STEP_LABELS: dict[str, Callable[[AgentState], str]] = {
 }
 
 
+def _failures(failures: list[dict]) -> dict:
+    return {"model_failures": failures} if failures else {}
+
+
 def audited(name: str, fn: NodeFn):
-    """Envuelve un nodo: informa el progreso, mide el tiempo y registra el evento de auditoría"""
+    """Envuelve un nodo: informa el progreso, mide tiempo y recursos y registra el evento de auditoría"""
     def node(state: AgentState, runtime: Runtime[AgentContext]) -> dict:
         ctx = runtime.context
         if name in STEP_LABELS:
             ctx.on_step(STEP_LABELS[name](state))
-        start = time.perf_counter()
-        try:
-            update = fn(state, ctx)
-        except GraphBubbleUp:
-            # interrupt() pausa el grafo lanzando esta excepción: no es un error
-            ctx.audit.record(name, status="paused", seconds=round(time.perf_counter() - start, 3))
-            raise
-        except Exception as error:
-            ctx.audit.record(name, status="error", seconds=round(time.perf_counter() - start, 3),
-                             error=type(error).__name__)
-            raise
+        start, resources = time.perf_counter(), ResourceSample()
+
+        def measured() -> dict:
+            return {"seconds": round(time.perf_counter() - start, 3), **resources.finish()}
+
+        # Fallos de modelos que la cadena de respaldo resolvió: sin esto no quedarían en el registro
+        with limits.collect_failures() as failures:
+            try:
+                update = fn(state, ctx)
+            except GraphBubbleUp:
+                # interrupt() pausa el grafo lanzando esta excepción: no es un error
+                ctx.audit.record(name, status="paused", **measured(), **_failures(failures))
+                raise
+            except Exception as error:
+                ctx.audit.record(name, status="error", **measured(), error=type(error).__name__,
+                                 error_category=classify_error(error), **_failures(failures))
+                raise
         details = update.pop("audit", {})
-        ctx.audit.record(name, status="ok", seconds=round(time.perf_counter() - start, 3), **details)
+        ctx.audit.record(name, status="ok", **measured(), **details, **_failures(failures))
         return update
 
     node.__name__ = name

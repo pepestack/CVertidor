@@ -107,6 +107,40 @@ def _thread_config(thread_id: str) -> dict:
     return {"configurable": {"thread_id": thread_id}}
 
 
+def _summary(state: dict) -> dict[str, Any]:
+    """Resultado de la invocación para el resumen de auditoría: decisiones y conteos, sin textos"""
+    warnings = len(state.get("warnings") or [])
+    if state.get("mode") == "chat":
+        # El hilo conserva el veredicto y el plan de la generación anterior: no son de este turno
+        return {"outcome": "paused" if state.get("__interrupt__") else "chat_reply", "warnings": warnings}
+    if state.get("__interrupt__"):
+        outcome = "paused"
+    elif state.get("human_decision") == "descartar":
+        outcome = "discarded"
+    else:
+        outcome = "saved"
+    verdict, plan = state.get("verdict"), state.get("plan")
+    return {
+        "outcome": outcome,
+        "verdict": verdict.status if verdict else None,
+        "verdict_source": verdict.source if verdict else None,
+        "scores": verdict.scores if verdict else {},
+        "generation_attempts": state.get("generation_attempts"),
+        "retrieval_attempts": state.get("retrieval_attempts"),
+        "skill_coverage": plan.skill_coverage if plan else None,
+        "human_decision": state.get("human_decision"),
+        "warnings": warnings,
+    }
+
+
+def _invoke(graph, payload, config: dict, ctx: AgentContext, kind: str) -> dict:
+    """Invoca el grafo y registra el resumen de la invocación, también si falla"""
+    with ctx.audit.invocation(kind, ctx.settings.model_prices) as summary:
+        state = graph.invoke(payload, config=config, context=ctx)
+        summary.update(_summary(state))
+    return state
+
+
 def _outcome(state: dict, ctx: AgentContext) -> "AgentResult | PendingDecision | ChatReply":
     interrupts = state.get("__interrupt__")
     if interrupts:
@@ -181,11 +215,11 @@ def run_agent(
         if graph.get_state(_thread_config(thread_id)).interrupts:
             raise InputError(f"El hilo '{thread_id}' tiene una decisión pendiente. Retómelo con: cvertidor resume --thread {thread_id}")
         # None reinicia los acumuladores: el hilo conserva el estado de sus ejecuciones anteriores
-        state = graph.invoke(
+        state = _invoke(
+            graph,
             {"mode": "run", "cv_text": cv_text, "job_text": job_text, "run_id": run_id, "auto_approve": auto_approve,
              "warnings": None, "metrics": None},
-            config=_thread_config(thread_id),
-            context=ctx,
+            _thread_config(thread_id), ctx, "run",
         )
     return _outcome(state, ctx)
 
@@ -218,12 +252,12 @@ def chat_agent(
         # El mensaje va a los modelos: se oculta lo personal antes de que entre al historial
         name = snapshot.values["parsed_cv"].candidate_name
         cleaned = scrub_pii(message).replace(name, CANDIDATE_TOKEN)
-        state = graph.invoke(
+        state = _invoke(
+            graph,
             {"mode": "chat", "run_id": run_id, "messages": [HumanMessage(cleaned)], "refine_steps": 0,
              "preference_queue": None, "preferences_handled": 0, "output_paths": [],
              "warnings": None, "metrics": None},
-            config=config,
-            context=ctx,
+            config, ctx, "chat",
         )
     return _outcome(state, ctx)
 
@@ -270,5 +304,5 @@ def resume_agent(
         run_id = snapshot.values.get("run_id") or uuid.uuid4().hex[:12]
         ctx = AgentContext(settings=settings, audit=AuditLog(settings.log_dir, run_id, thread_id), on_step=on_step,
                            embeddings_info=info, thread_id=thread_id)
-        state = graph.invoke(Command(resume={"action": action, "feedback": feedback}), config=config, context=ctx)
+        state = _invoke(graph, Command(resume={"action": action, "feedback": feedback}), config, ctx, "resume")
     return _outcome(state, ctx)

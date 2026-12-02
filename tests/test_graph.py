@@ -196,10 +196,20 @@ def test_auditoria_un_evento_por_nodo_sin_datos_personales(fake_world, sample_cv
 
     log = fake_world["settings"].log_dir / "audit.jsonl"
     events = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
-    assert sorted(e["node"] for e in events) == sorted(
+    *nodes_events, summary = events
+    assert sorted(e["node"] for e in nodes_events) == sorted(
         ["load_memory", "ingest_cv", "index_cv", "analyze_job", "plan", "retrieve", "generate", "validate", "render_and_save"])
     assert {e["run_id"] for e in events} == {result.run_id}
-    assert all(e["status"] == "ok" for e in events)
+    assert all(e["status"] == "ok" and "rss_mb" in e and "cpu_seconds" in e for e in nodes_events)
+    by_node = {e["node"]: e for e in nodes_events}
+    assert by_node["analyze_job"]["input_tokens"] == 10
+    assert by_node["validate"]["model"] == "fake-decision"
+
+    # Resumen de la invocación: totales de los nodos que llamaron a modelos (parse, job, generate)
+    assert summary["node"] == "run_summary"
+    assert (summary["invocation"], summary["outcome"], summary["verdict"]) == ("run", "saved", "approved")
+    assert (summary["model_calls"], summary["input_tokens"], summary["output_tokens"]) == (3, 30, 15)
+    assert summary["cost_usd"] is None
 
     text = log.read_text(encoding="utf-8")
     for personal in (sample_cv.candidate_name, sample_cv.email, sample_cv.phone, result.candidate_id):
@@ -619,8 +629,11 @@ def test_error_en_un_nodo_queda_auditado(fake_world, monkeypatch):
         fake_world["run"]()
 
     log = fake_world["settings"].log_dir / "audit.jsonl"
-    last = json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
-    assert (last["node"], last["status"], last["error"]) == ("generate", "error", "GenerationError")
+    *_, failed, summary = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    assert (failed["node"], failed["status"], failed["error"], failed["error_category"]) == (
+        "generate", "error", "GenerationError", "schema")
+    assert (summary["node"], summary["outcome"], summary["error_category"], summary["errors"]) == (
+        "run_summary", "error", "schema", 1)
 
 
 @pytest.mark.parametrize(

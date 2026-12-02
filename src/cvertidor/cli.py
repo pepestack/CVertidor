@@ -49,7 +49,61 @@ def build_parser() -> argparse.ArgumentParser:
 
     graph = subparsers.add_parser("graph", help="Exporta el diagrama del grafo de LangGraph en Mermaid")
     graph.add_argument("--salida", help="Archivo .mmd o .md donde guardarlo (por defecto se imprime)")
+
+    metrics = subparsers.add_parser("metrics", help="Calcula métricas de observabilidad desde el registro de auditoría")
+    source = metrics.add_mutually_exclusive_group()
+    source.add_argument("--log", help="Archivo audit.jsonl (por defecto LOG_DIR/audit.jsonl)")
+    source.add_argument("--bench", help="Carpeta de un benchmark (agrega las métricas de consistencia)")
+    metrics.add_argument("--json", action="store_true", help="Imprime el reporte en JSON")
+
+    bench = subparsers.add_parser("bench", help="Repite el agente sobre varias ofertas para medir latencia y consistencia")
+    bench.add_argument("--cv", help="CV a usar (por defecto samples/cv_sebastian_navarro.txt)")
+    bench.add_argument("--escenarios", nargs="+", choices=["banco_es", "data_en", "chef_es", "falla_inventa", "falla_modelo"],
+                       help="Ofertas o fallos forzados a incluir (por defecto, todas las ofertas y ambos fallos)")
+    bench.add_argument("--repeticiones", type=int, default=5, help="Ejecuciones por oferta (por defecto 5)")
+    bench.add_argument("--sin-fallos", action="store_true", help="No agrega los casos de fallo forzado")
+    bench.add_argument("--pausa", type=float, default=5.0, help="Segundos entre ejecuciones (por defecto 5)")
+    bench.add_argument("--salida", help="Carpeta de resultados (por defecto benchmarks/<fecha-hora>); si existe, se agregan")
     return parser
+
+
+def cmd_bench(args: argparse.Namespace) -> int:
+    from cvertidor.benchmark import DEFAULT_CV, new_folder, run_benchmark
+    from cvertidor.config import get_settings
+
+    folder = Path(args.salida) if args.salida else new_folder()
+    if (folder / "runs.jsonl").exists():
+        print(f"{folder} ya tiene resultados: los nuevos se agregan.")
+    settings = get_settings()
+    result = _guarded(lambda: run_benchmark(folder, settings, Path(args.cv) if args.cv else DEFAULT_CV,
+                                            args.repeticiones, args.escenarios, not args.sin_fallos, args.pausa))
+    if isinstance(result, int):
+        return result
+    print(f"\nResultados en {folder}. Métricas: cvertidor metrics --bench {folder}")
+    return 0
+
+
+def cmd_metrics(args: argparse.Namespace) -> int:
+    import json
+
+    from cvertidor.config import get_settings
+    from cvertidor.metrics import format_report, load_bench, load_events, summarize
+
+    if args.bench:
+        folder = Path(args.bench)
+        if not (folder / "audit.jsonl").exists():
+            print(f"No se encontró {folder / 'audit.jsonl'}.")
+            return 2
+        bench = load_bench(folder)
+        report = summarize(bench.events, bench.scenarios, bench.outputs)
+    else:
+        path = Path(args.log) if args.log else get_settings().log_dir / "audit.jsonl"
+        if not path.exists():
+            print(f"No se encontró {path}. Ejecute el agente al menos una vez o indique --log.")
+            return 2
+        report = summarize(load_events(path))
+    print(json.dumps(report, ensure_ascii=False, indent=2) if args.json else format_report(report))
+    return 0
 
 
 def cmd_graph(args: argparse.Namespace) -> int:
@@ -101,10 +155,13 @@ def _guarded(call):
         if status != 429:
             raise
         # Todos los modelos de la cadena respondieron 429
+        from cvertidor.llm.limits import exhausted_models, is_daily_quota
+
         message = str(error)
-        if "per-day" in message:
-            print("Error: se agotó el cupo diario de modelos gratuitos de la cuenta de OpenRouter. "
-                  "Se restablece cada día; con créditos en la cuenta el cupo diario es mayor.")
+        if is_daily_quota(error):
+            models = ", ".join(exhausted_models()) or "los modelos configurados"
+            print(f"Error: se agotó el cupo diario de {models}. Se restablece cada día; "
+                  "agregue otro modelo de respaldo en .env o reintente mañana.")
         elif "RESOURCE_EXHAUSTED" in message:
             print("Error: se agotó la cuota de la API de Gemini (RESOURCE_EXHAUSTED). "
                   "Revise los límites de su clave en Google AI Studio o reintente más tarde.")
@@ -287,7 +344,11 @@ def _print_result(result, settings) -> None:
     if result.human_decision:
         print(f"Decisión humana: {result.human_decision}")
     for m in result.metrics:
-        tokens = f", {m.input_tokens} -> {m.output_tokens} tokens" if m.input_tokens is not None else ""
+        tokens = ""
+        if m.input_tokens is not None:
+            # El modelo de decisión no genera texto: solo informa tokens de entrada
+            output = f" -> {m.output_tokens}" if m.output_tokens is not None else ""
+            tokens = f", {m.input_tokens}{output} tokens"
         model = f", {m.model}" if m.model else ""
         print(f"  {m.step:<9} {m.seconds:5.1f} s{model}{tokens}")
     for warning in result.warnings:
@@ -333,9 +394,11 @@ def cmd_check_models(args: argparse.Namespace) -> int:
 
 
 COMMANDS = {
+    "bench": cmd_bench,
     "chat": cmd_chat,
     "check-models": cmd_check_models,
     "graph": cmd_graph,
+    "metrics": cmd_metrics,
     "resume": cmd_resume,
     "run": cmd_run,
 }
