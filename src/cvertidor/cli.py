@@ -287,7 +287,11 @@ def _print_result(result, settings) -> None:
     if result.human_decision:
         print(f"Decisión humana: {result.human_decision}")
     for m in result.metrics:
-        tokens = f", {m.input_tokens} -> {m.output_tokens} tokens" if m.input_tokens is not None else ""
+        tokens = ""
+        if m.input_tokens is not None:
+            # El modelo de decisión no genera texto: solo informa tokens de entrada
+            output = f" -> {m.output_tokens}" if m.output_tokens is not None else ""
+            tokens = f", {m.input_tokens}{output} tokens"
         model = f", {m.model}" if m.model else ""
         print(f"  {m.step:<9} {m.seconds:5.1f} s{model}{tokens}")
     for warning in result.warnings:

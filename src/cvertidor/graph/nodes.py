@@ -2,7 +2,6 @@
 actualización del estado; la clave opcional "audit" va al registro de auditoría y no al estado."""
 
 import time
-from typing import Any
 
 from langchain_core.documents import Document
 from langgraph.config import get_store
@@ -16,7 +15,7 @@ from cvertidor.llm.check import describe_error
 from cvertidor.llm.decisions import BEHAVIORS, DecisionError, evaluate_draft
 from cvertidor.llm.providers import get_structured_model
 from cvertidor.memory import store as memory
-from cvertidor.observability import anonymize
+from cvertidor.observability import anonymize, classify_error
 from cvertidor.pipeline import (
     CANDIDATE_TOKEN,
     GenerationError,
@@ -50,10 +49,6 @@ CONFIRMED_HEADING = "--- Correcciones confirmadas por el candidato ---"
 REVIEW_OPTIONS = ["aprobar", "corregir", "descartar"]
 ESCALATION_OPTIONS = ["aceptar", "corregir", "descartar"]
 MAX_ESCALATION_RESETS = 1
-
-
-def _model_name(raw: Any) -> str | None:
-    return (getattr(raw, "response_metadata", None) or {}).get("model_name")
 
 
 def load_memory(state: AgentState, ctx: AgentContext) -> dict:
@@ -142,22 +137,27 @@ def analyze_job(state: AgentState, ctx: AgentContext) -> dict:
     flujo sigue sin requisitos: el plan usa entonces solo la oferta completa"""
     start = time.perf_counter()
     chain = JOB_ANALYSIS_PROMPT | get_structured_model("job", JobRequirements, include_raw=True, settings=ctx.settings)
+    error_category = None
     try:
         job_reqs, raw = invoke_structured(chain, {"job_description": scrub_pii(state["job_text"])}, "JobRequirements")
         decision, warnings = "ok", []
         memory.save_job(get_store(), state["job_hash"], job_reqs)
     except GenerationError as error:
         job_reqs, raw = JobRequirements(), None
-        decision = "sin_requisitos"
+        decision, error_category = "sin_requisitos", classify_error(error)
         warnings = [f"No se pudieron extraer los requisitos de la oferta; se usará la oferta completa ({error})."]
 
+    metrics = step_metrics("job", start, raw)
     return {
         "job_reqs": job_reqs,
         "warnings": warnings,
-        "metrics": [step_metrics("job", start, raw)],
+        "metrics": [metrics],
         "audit": {
             "decision": decision,
-            "model": _model_name(raw),
+            "error_category": error_category,
+            "model": metrics.model,
+            "input_tokens": metrics.input_tokens,
+            "output_tokens": metrics.output_tokens,
             "must_have": len(job_reqs.must_have),
             "nice_to_have": len(job_reqs.nice_to_have),
             "language": job_reqs.language,
@@ -344,7 +344,8 @@ def _keep_previous_draft(state: AgentState, verdict: Verdict, attempts: int, sta
         "generation_attempts": attempts,
         "generation_failed": True,
         "metrics": [step_metrics(f"generate{attempts}", start)],
-        "audit": {"attempt": attempts, "decision": "conservar_borrador", "error": type(error).__name__},
+        "audit": {"attempt": attempts, "decision": "conservar_borrador", "error": type(error).__name__,
+                  "error_category": classify_error(error)},
     }
     # Fuente "human": la persona acaba de pedir esta corrección y aún no está en el borrador.
     # Si la validación rechazó después, las correcciones ya están aplicadas y se conservan
@@ -375,7 +376,7 @@ def validate(state: AgentState, ctx: AgentContext) -> dict:
     corrections = state.get("human_corrections", [])
     issues = run_checks(state["draft_cv"], state["parsed_cv"], plan_result.output_language, plan_result.translate,
                         confirmed=corrections)
-    decision_model = None
+    decision_model = decision_tokens = error_category = None
 
     if issues:
         verdict = Verdict(status="rejected", source="checks", issues=issues,
@@ -385,7 +386,7 @@ def validate(state: AgentState, ctx: AgentContext) -> dict:
             result = evaluate_draft(state["context"], state["job_reqs"].must_have,
                                     review_markdown(state["draft_cv"], plan_result.output_language, state["parsed_cv"]),
                                     ctx.settings)
-            decision_model = result.model
+            decision_model, decision_tokens = result.model, result.input_tokens
             status = status_from_scores(result.scores, human_corrected=bool(corrections))
             flagged = [b["feedback"] for name, b in BEHAVIORS.items()
                        if status == "rejected" and result.scores[name] >= 0.5]
@@ -394,17 +395,25 @@ def validate(state: AgentState, ctx: AgentContext) -> dict:
         except DecisionError as error:
             # Sin modelo de decisión la validación no se detiene: decide el juez
             verdict = Verdict(status="uncertain", source="none", issues=[f"Modelo de decisión no disponible: {error}"])
+            error_category = classify_error(error)
 
+    metrics = step_metrics("validate", start)
+    # La Decisions API devuelve probabilidades, no texto: solo informa tokens de entrada
+    metrics.model, metrics.input_tokens = decision_model, decision_tokens
     return {
         "verdict": verdict,
-        "metrics": [step_metrics("validate", start)],
+        "metrics": [metrics],
         "audit": {
             "attempt": state.get("generation_attempts", 0),
             "verdict": verdict.status,
             "source": verdict.source,
             "scores": verdict.scores,
             "issues": len(verdict.issues),
+            # Chequeos deterministas que rechazaron el borrador, sin su texto (puede incluir datos del CV)
+            "check_failures": len(issues),
             "model": decision_model,
+            "input_tokens": decision_tokens,
+            "error_category": error_category,
         },
     }
 
@@ -426,11 +435,11 @@ def judge(state: AgentState, ctx: AgentContext) -> dict:
         if not review.approved:
             feedback = scrub_pii(review.feedback or "\n".join(review.issues)) or None
         verdict = Verdict(status=status, source="judge", scores=previous.scores, issues=review.issues, feedback=feedback)
-        error_name = None
+        error_name = error_category = None
     except Exception as error:
         # El CV ya existe: que el juez falle (cupo, caída) no debe perder la ejecución
         verdict = previous.model_copy(update={"status": "uncertain", "issues": [*previous.issues, describe_error(error)]})
-        error_name = type(error).__name__
+        error_name, error_category = type(error).__name__, classify_error(error)
 
     metrics = step_metrics("judge", start, raw)
     return {
@@ -444,6 +453,7 @@ def judge(state: AgentState, ctx: AgentContext) -> dict:
             "output_tokens": metrics.output_tokens,
             "issues": len(verdict.issues),
             "error": error_name,
+            "error_category": error_category,
         },
     }
 

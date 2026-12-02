@@ -41,6 +41,7 @@ from cvertidor.graph.edges import (
     route_entry,
 )
 from cvertidor.graph.state import AgentContext, AgentState
+from cvertidor.observability import ResourceSample, classify_error
 
 NodeFn = Callable[[AgentState, AgentContext], dict]
 
@@ -69,24 +70,28 @@ STEP_LABELS: dict[str, Callable[[AgentState], str]] = {
 
 
 def audited(name: str, fn: NodeFn):
-    """Envuelve un nodo: informa el progreso, mide el tiempo y registra el evento de auditoría"""
+    """Envuelve un nodo: informa el progreso, mide tiempo y recursos y registra el evento de auditoría"""
     def node(state: AgentState, runtime: Runtime[AgentContext]) -> dict:
         ctx = runtime.context
         if name in STEP_LABELS:
             ctx.on_step(STEP_LABELS[name](state))
-        start = time.perf_counter()
+        start, resources = time.perf_counter(), ResourceSample()
+
+        def measured() -> dict:
+            return {"seconds": round(time.perf_counter() - start, 3), **resources.finish()}
+
         try:
             update = fn(state, ctx)
         except GraphBubbleUp:
             # interrupt() pausa el grafo lanzando esta excepción: no es un error
-            ctx.audit.record(name, status="paused", seconds=round(time.perf_counter() - start, 3))
+            ctx.audit.record(name, status="paused", **measured())
             raise
         except Exception as error:
-            ctx.audit.record(name, status="error", seconds=round(time.perf_counter() - start, 3),
-                             error=type(error).__name__)
+            ctx.audit.record(name, status="error", **measured(), error=type(error).__name__,
+                             error_category=classify_error(error))
             raise
         details = update.pop("audit", {})
-        ctx.audit.record(name, status="ok", seconds=round(time.perf_counter() - start, 3), **details)
+        ctx.audit.record(name, status="ok", **measured(), **details)
         return update
 
     node.__name__ = name

@@ -96,6 +96,11 @@ class Settings(BaseSettings):
     llm_max_retries: int = 3
     llm_timeout: float = 120.0
 
+    # Precios para estimar el costo de cada ejecución, en USD por millón de tokens [entrada, salida],
+    # con el nombre del modelo tal como aparece en el registro de auditoría. Vacío = costo no estimado.
+    # En .env como JSON, con los precios vigentes del proveedor: MODEL_PRICES={"<modelo>": [<entrada>, <salida>]}
+    model_prices: dict[str, tuple[float, float]] = Field(default_factory=dict, validation_alias="MODEL_PRICES")
+
     def require_db_url(self) -> str:
         if not self.db_url:
             raise ConfigError("Falta DB_URL en las variables de entorno. Copie .env.example a .env y complételo.")
