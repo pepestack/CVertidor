@@ -1,0 +1,52 @@
+{
+  "technical_skills": [
+    "Python",
+    "SQL (BigQuery, PostgreSQL, SQL Server, MySQL)",
+    "Google Cloud Platform",
+    "Apache Airflow",
+    "Power BI",
+    "Looker",
+    "Tableau",
+    "Excel Avanzado",
+    "Git/GitHub"
+  ],
+  "work_history": [
+    {
+      "company": "Grupo Financiero e Inversiones del Pacífico S.A.",
+      "role": "Data Engineer & Controller de Procesos de Datos",
+      "responsibilities": [
+        "Liderar mesas de trabajo conjuntas entre los equipos de Tecnología (IT) y las unidades de Negocio/Finanzas para levantar requerimientos analíticos e identificaciones de fuentes de información.",
+        "Migrar sistemas legados de bases de datos desde SQL Server on-premise hacia arquitecturas modernas serverless en Google Cloud Platform (GCP).",
+        "Diseñar y estructurar modelos de datos dimensionales (Estrella y Copo de Nieve) en Google BigQuery para dar soporte a las decisiones comerciales y financieras del grupo corporativo.",
+        "Construir y mantener tableros de control ejecutivos e interactivos en Power BI y Looker para el seguimiento de KPIs de ventas, margen financiero, fuga de clientes y eficiencia operacional."
+      ]
+    },
+    {
+      "company": "Servicios Logísticos y Retail Cono Sur",
+      "role": "Analista Senior de Datos & Business Intelligence",
+      "responsibilities": [
+        "Análisis de datos históricos de demanda para apoyar la planificación de inventarios mediante modelos estadísticos descriptivos.",
+        "Consolidación de información de ventas e inventario multisucursal integrando datos de SQL Server y PostgreSQL hacia un data warehouse centralizado.",
+        "Desarrollo y despliegue de más de 30 reportes operativos y estratégicos en Power BI para las áreas de Operaciones, Logística y Finanzas.",
+        "Creación de scripts automatizados en Python (Pandas, OpenPyXL) para la generación y envío programado de reportes diarios a la alta gerencia."
+      ]
+    },
+    {
+      "company": "Consultores de Gestión y Operaciones Ltda.",
+      "role": "Analista Junior de Procesos & Métricas",
+      "responsibilities": [
+        "Levantamiento, mapeo y documentación de procesos de negocio utilizando la notación BPMN en Bizagi.",
+        "Diseño de tableros de control iniciales en Excel avanzado (VBA, Power Query) para el seguimiento de tiempos de ciclo de producción.",
+        "Apoyo en la recopilación de requerimientos con partes interesadas para la mejora de procesos internos."
+      ]
+    },
+    {
+      "company": "Banco de Inversiones Global",
+      "role": "Práctica Profesional – Área de Control de Gestión",
+      "responsibilities": [
+        "Automatización de la conciliación de datos financieros diarios utilizando macros de Excel.",
+        "Elaboración de presentaciones ejecutivas mensuales en PowerPoint para la revisión de presupuestos departamentales."
+      ]
+    }
+  ]
+}

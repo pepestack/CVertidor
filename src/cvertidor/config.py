@@ -55,6 +55,11 @@ class Settings(BaseSettings):
     )
     # Opcional: solo si algún rol usa modelos de OpenRouter (openrouter:<modelo>)
     openrouter_api_key: SecretStr | None = Field(default=None, validation_alias="OPENROUTER_API_KEY")
+    # Opcional: trazas en Langfuse. Sin ambas claves no se envía nada
+    langfuse_public_key: str | None = Field(default=None, validation_alias="LANGFUSE_PUBLIC_KEY")
+    langfuse_secret_key: SecretStr | None = Field(default=None, validation_alias="LANGFUSE_SECRET_KEY")
+    langfuse_base_url: str = Field(default="https://cloud.langfuse.com",
+                                   validation_alias=AliasChoices("LANGFUSE_BASE_URL", "LANGFUSE_HOST"))
 
     output_dir: Path = Field(default=Path("output"), validation_alias="OUTPUT_DIR")
     # Registro de auditoría local (audit.jsonl), un evento por nodo del grafo

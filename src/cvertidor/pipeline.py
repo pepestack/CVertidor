@@ -22,6 +22,7 @@ from cvertidor.prompts.generation import GENERATION_PROMPT, REVISION_BLOCK, VALI
 from cvertidor.prompts.parsing import PARSING_PROMPT
 from cvertidor.schemas.cv import StandardCV, WorkExperience
 from cvertidor.text import normalize
+from cvertidor.tracing import untraced
 from cvertidor.validation.checks import MAX_RESPONSIBILITIES
 
 MIN_CV_LENGTH = 50              # Largo minimo de CV
@@ -129,9 +130,9 @@ def step_metrics(step: str, start: float, raw: Any = None) -> StepMetrics:
     return StepMetrics(step, time.perf_counter() - start, model, usage.get("input_tokens"), usage.get("output_tokens"))
 
 
-def invoke_structured(chain, inputs: dict, what: str):
+def invoke_structured(chain, inputs: dict, what: str, config: dict | None = None):
     try:
-        result = chain.invoke(inputs)
+        result = chain.invoke(inputs, config)
     except StructuredOutputError as error:
         # Ningún modelo de la cadena (principal ni fallbacks) devolvió una salida válida
         raise GenerationError(f"El modelo no devolvió un {what} válido: {error}") from error
@@ -148,7 +149,8 @@ def parse_cv(cv_text: str, settings: Settings) -> tuple[StandardCV, list[str], A
     """Estructura el CV original. El modelo solo ve el texto con la PII enmascarada"""
     masked = mask_pii(cv_text)
     chain = PARSING_PROMPT | get_structured_model("parser", StandardCV, include_raw=True, settings=settings)
-    parsed, raw = invoke_structured(chain, {"cv_text": masked.text}, "StandardCV del CV original")
+    # Sin trazas: la entrada aún lleva el nombre del candidato, que se conoce recién con la respuesta
+    parsed, raw = invoke_structured(chain, {"cv_text": masked.text}, "StandardCV del CV original", untraced)
     restored, removed = restore_contact(parsed, masked, cv_text)
     return restored, removed, raw
 
