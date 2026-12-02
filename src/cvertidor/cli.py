@@ -49,7 +49,36 @@ def build_parser() -> argparse.ArgumentParser:
 
     graph = subparsers.add_parser("graph", help="Exporta el diagrama del grafo de LangGraph en Mermaid")
     graph.add_argument("--salida", help="Archivo .mmd o .md donde guardarlo (por defecto se imprime)")
+
+    metrics = subparsers.add_parser("metrics", help="Calcula métricas de observabilidad desde el registro de auditoría")
+    source = metrics.add_mutually_exclusive_group()
+    source.add_argument("--log", help="Archivo audit.jsonl (por defecto LOG_DIR/audit.jsonl)")
+    source.add_argument("--bench", help="Carpeta de un benchmark (agrega las métricas de consistencia)")
+    metrics.add_argument("--json", action="store_true", help="Imprime el reporte en JSON")
     return parser
+
+
+def cmd_metrics(args: argparse.Namespace) -> int:
+    import json
+
+    from cvertidor.config import get_settings
+    from cvertidor.metrics import format_report, load_bench, load_events, summarize
+
+    if args.bench:
+        folder = Path(args.bench)
+        if not (folder / "audit.jsonl").exists():
+            print(f"No se encontró {folder / 'audit.jsonl'}.")
+            return 2
+        bench = load_bench(folder)
+        report = summarize(bench.events, bench.scenarios, bench.outputs)
+    else:
+        path = Path(args.log) if args.log else get_settings().log_dir / "audit.jsonl"
+        if not path.exists():
+            print(f"No se encontró {path}. Ejecute el agente al menos una vez o indique --log.")
+            return 2
+        report = summarize(load_events(path))
+    print(json.dumps(report, ensure_ascii=False, indent=2) if args.json else format_report(report))
+    return 0
 
 
 def cmd_graph(args: argparse.Namespace) -> int:
@@ -340,6 +369,7 @@ COMMANDS = {
     "chat": cmd_chat,
     "check-models": cmd_check_models,
     "graph": cmd_graph,
+    "metrics": cmd_metrics,
     "resume": cmd_resume,
     "run": cmd_run,
 }
