@@ -55,7 +55,32 @@ def build_parser() -> argparse.ArgumentParser:
     source.add_argument("--log", help="Archivo audit.jsonl (por defecto LOG_DIR/audit.jsonl)")
     source.add_argument("--bench", help="Carpeta de un benchmark (agrega las métricas de consistencia)")
     metrics.add_argument("--json", action="store_true", help="Imprime el reporte en JSON")
+
+    bench = subparsers.add_parser("bench", help="Repite el agente sobre varias ofertas para medir latencia y consistencia")
+    bench.add_argument("--cv", help="CV a usar (por defecto samples/cv_sebastian_navarro.txt)")
+    bench.add_argument("--escenarios", nargs="+", choices=["banco_es", "data_en", "chef_es", "falla_inventa", "falla_modelo"],
+                       help="Ofertas o fallos forzados a incluir (por defecto, todas las ofertas y ambos fallos)")
+    bench.add_argument("--repeticiones", type=int, default=5, help="Ejecuciones por oferta (por defecto 5)")
+    bench.add_argument("--sin-fallos", action="store_true", help="No agrega los casos de fallo forzado")
+    bench.add_argument("--pausa", type=float, default=5.0, help="Segundos entre ejecuciones (por defecto 5)")
+    bench.add_argument("--salida", help="Carpeta de resultados (por defecto benchmarks/<fecha-hora>); si existe, se agregan")
     return parser
+
+
+def cmd_bench(args: argparse.Namespace) -> int:
+    from cvertidor.benchmark import DEFAULT_CV, new_folder, run_benchmark
+    from cvertidor.config import get_settings
+
+    folder = Path(args.salida) if args.salida else new_folder()
+    if (folder / "runs.jsonl").exists():
+        print(f"{folder} ya tiene resultados: los nuevos se agregan.")
+    settings = get_settings()
+    result = _guarded(lambda: run_benchmark(folder, settings, Path(args.cv) if args.cv else DEFAULT_CV,
+                                            args.repeticiones, args.escenarios, not args.sin_fallos, args.pausa))
+    if isinstance(result, int):
+        return result
+    print(f"\nResultados en {folder}. Métricas: cvertidor metrics --bench {folder}")
+    return 0
 
 
 def cmd_metrics(args: argparse.Namespace) -> int:
@@ -130,10 +155,13 @@ def _guarded(call):
         if status != 429:
             raise
         # Todos los modelos de la cadena respondieron 429
+        from cvertidor.llm.limits import exhausted_models, is_daily_quota
+
         message = str(error)
-        if "per-day" in message:
-            print("Error: se agotó el cupo diario de modelos gratuitos de la cuenta de OpenRouter. "
-                  "Se restablece cada día; con créditos en la cuenta el cupo diario es mayor.")
+        if is_daily_quota(error):
+            models = ", ".join(exhausted_models()) or "los modelos configurados"
+            print(f"Error: se agotó el cupo diario de {models}. Se restablece cada día; "
+                  "agregue otro modelo de respaldo en .env o reintente mañana.")
         elif "RESOURCE_EXHAUSTED" in message:
             print("Error: se agotó la cuota de la API de Gemini (RESOURCE_EXHAUSTED). "
                   "Revise los límites de su clave en Google AI Studio o reintente más tarde.")
@@ -366,6 +394,7 @@ def cmd_check_models(args: argparse.Namespace) -> int:
 
 
 COMMANDS = {
+    "bench": cmd_bench,
     "chat": cmd_chat,
     "check-models": cmd_check_models,
     "graph": cmd_graph,

@@ -245,6 +245,8 @@ def errors(events: list[dict], runs: list[RunRecord]) -> dict:
     # Fallos que el nodo absorbió (juez caído, modelo de decisión no disponible, reintento fallido)
     recovered = [e for e in nodes if e.get("status") == "ok" and e.get("error_category")]
     by_node = Counter(e["node"] for e in failed + recovered)
+    # Cada fallo de un modelo de la cadena, lo haya resuelto o no el respaldo
+    model_failures = [f for e in nodes for f in e.get("model_failures") or []]
     return {
         "node_events": len(nodes),
         "node_errors": len(failed),
@@ -254,6 +256,9 @@ def errors(events: list[dict], runs: list[RunRecord]) -> dict:
         "by_node": dict(by_node),
         "runs_with_error": sum(r.outcome == "error" for r in runs),
         "run_error_rate": rate(sum(r.outcome == "error" for r in runs), len(runs)),
+        "model_failures": len(model_failures),
+        "model_failures_by_model": dict(Counter(f"{f['model']} ({f['category']})" for f in model_failures)),
+        "daily_quota_hits": sum(bool(f.get("daily_quota")) for f in model_failures),
     }
 
 
@@ -344,7 +349,7 @@ def _stats_row(label: str, stats: dict | None, pattern: str = "{:.2f}") -> str:
     if not stats:
         return f"  {label:<26} sin datos"
     return (f"  {label:<26} n={stats['n']:<4} p50 {_num(stats['p50'], pattern):>8}  p95 {_num(stats['p95'], pattern):>8}  "
-            f"máx {_num(stats['max'], pattern):>8}  media {_num(stats['mean'], pattern):>8}  σ {_num(stats['std'], pattern)}")
+            f"máx {_num(stats['max'], pattern):>8}  media {_num(stats['mean'], pattern):>8}  std {_num(stats['std'], pattern)}")
 
 
 def format_report(report: dict) -> str:
@@ -377,6 +382,10 @@ def format_report(report: dict) -> str:
     if err["by_category"]:
         lines.append("  por categoría: " + ", ".join(f"{k} {v}" for k, v in err["by_category"].items()))
         lines.append("  por nodo: " + ", ".join(f"{k} {v}" for k, v in err["by_node"].items()))
+    if err["model_failures"]:
+        lines.append(f"  fallos de modelos (incluye los resueltos por el respaldo): {err['model_failures']}, "
+                     f"cupo diario {err['daily_quota_hits']}")
+        lines.append("    " + ", ".join(f"{k} {v}" for k, v in err["model_failures_by_model"].items()))
     lines += [
         "",
         "Calidad",

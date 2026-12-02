@@ -95,6 +95,13 @@ class Settings(BaseSettings):
     # Solo el último modelo de cada cadena reintenta; los anteriores ceden de inmediato al respaldo
     llm_max_retries: int = 3
     llm_timeout: float = 120.0
+    # Llamadas por minuto permitidas por modelo (nombre sin proveedor). El agente espera su turno
+    # en vez de recibir un 429. Por defecto, el nivel gratuito de Gemini para los modelos por defecto;
+    # en .env como JSON: MODEL_RPM={"<modelo>": <rpm>}. Un modelo sin entrada no se limita
+    model_rpm: dict[str, float] = Field(
+        default_factory=lambda: {"gemini-3.1-flash-lite": 15, "gemini-3-flash-preview": 5},
+        validation_alias="MODEL_RPM",
+    )
 
     # Precios para estimar el costo de cada ejecución, en USD por millón de tokens [entrada, salida],
     # con el nombre del modelo tal como aparece en el registro de auditoría. Vacío = costo no estimado.
