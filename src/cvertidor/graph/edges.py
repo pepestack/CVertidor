@@ -59,6 +59,18 @@ def route_after_generate(state: AgentState) -> Literal["validate", "human_escala
     return "human_escalation" if state.get("generation_failed") else "validate"
 
 
+def tokens_used(state: AgentState) -> int:
+    """Tokens de entrada y salida de los modelos en la ejecución actual"""
+    return sum((m.input_tokens or 0) + (m.output_tokens or 0) for m in state.get("metrics") or [])
+
+
+def over_budget(state: AgentState) -> bool:
+    """La ejecución alcanzó su presupuesto de tokens: no se hacen más llamadas automáticas
+    (reintentos ni juez) y decide una persona, para acotar el gasto de una ejecución que no converge"""
+    budget = state.get("token_budget")
+    return bool(budget) and tokens_used(state) >= budget
+
+
 def retries_left(state: AgentState) -> bool:
     return state.get("generation_attempts", 0) < MAX_GENERATION_ATTEMPTS and not state.get("draft_repeated")
 
@@ -69,15 +81,15 @@ def route_by_verdict(state: AgentState) -> Literal["human_review", "render_and_s
     status = state["verdict"].status
     if status == "approved":
         return "render_and_save" if state.get("auto_approve") else "human_review"
-    if status == "rejected" and retries_left(state):
+    if status == "rejected" and retries_left(state) and not over_budget(state):
         return "generate"
     return "human_escalation"
 
 
 def route_after_validate(state: AgentState) -> str:
-    """Un resultado dudoso va primero al juez"""
+    """Un resultado dudoso va primero al juez, salvo que se haya agotado el presupuesto de tokens"""
     if state["verdict"].status == "uncertain":
-        return "judge"
+        return "human_escalation" if over_budget(state) else "judge"
     return route_by_verdict(state)
 
 

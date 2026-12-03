@@ -384,6 +384,10 @@ def cmd_check_models(args: argparse.Namespace) -> int:
         results.append(check_decision_model())
     print(format_report(results))
 
+    from cvertidor.config import get_settings
+    from cvertidor.tracing import status
+
+    print(f"\nLangfuse: {status(get_settings())}")
     broken = roles_without_working_model(results)
     print()
     if broken:

@@ -55,6 +55,11 @@ class Settings(BaseSettings):
     )
     # Opcional: solo si algún rol usa modelos de OpenRouter (openrouter:<modelo>)
     openrouter_api_key: SecretStr | None = Field(default=None, validation_alias="OPENROUTER_API_KEY")
+    # Opcional: trazas en Langfuse. Sin ambas claves no se envía nada
+    langfuse_public_key: str | None = Field(default=None, validation_alias="LANGFUSE_PUBLIC_KEY")
+    langfuse_secret_key: SecretStr | None = Field(default=None, validation_alias="LANGFUSE_SECRET_KEY")
+    langfuse_base_url: str = Field(default="https://cloud.langfuse.com",
+                                   validation_alias=AliasChoices("LANGFUSE_BASE_URL", "LANGFUSE_HOST"))
 
     output_dir: Path = Field(default=Path("output"), validation_alias="OUTPUT_DIR")
     # Registro de auditoría local (audit.jsonl), un evento por nodo del grafo
@@ -87,9 +92,10 @@ class Settings(BaseSettings):
 
     embedding_model: str = "google:models/gemini-embedding-2"
 
-    # Modelo de la Decisions API de OpenRouter (gratuito). Sin OPENROUTER_API_KEY la validación
-    # usa los chequeos deterministas y el juez (ESCALATION_MODEL)
-    decision_model: str = "respan/span-01-lite:free"
+    # Modelo de una Decisions API: "google:<modelo>" (Gemini, GOOGLE_API_KEY) u "openrouter:<modelo>"
+    # (sin prefijo = openrouter, OPENROUTER_API_KEY). Si no está disponible, la validación usa los
+    # chequeos deterministas y el juez (ESCALATION_MODEL)
+    decision_model: str = "google:gemini-decision-1"
 
     # Reintentos con backoff exponencial ante 429/5xx y tiempo máximo por llamada (segundos).
     # Solo el último modelo de cada cadena reintenta; los anteriores ceden de inmediato al respaldo
@@ -99,9 +105,13 @@ class Settings(BaseSettings):
     # en vez de recibir un 429. Por defecto, el nivel gratuito de Gemini para los modelos por defecto;
     # en .env como JSON: MODEL_RPM={"<modelo>": <rpm>}. Un modelo sin entrada no se limita
     model_rpm: dict[str, float] = Field(
-        default_factory=lambda: {"gemini-3.1-flash-lite": 15, "gemini-3-flash-preview": 5},
+        default_factory=lambda: {"gemini-3.1-flash-lite": 15, "gemini-3-flash-preview": 5, "gemini-decision-1": 200},
         validation_alias="MODEL_RPM",
     )
+
+    # Presupuesto de tokens (entrada + salida) por ejecución: al alcanzarlo no se reintenta la
+    # generación ni se llama al juez, y decide una persona. 0 = sin límite
+    max_tokens_per_run: int = 30_000
 
     # Precios para estimar el costo de cada ejecución, en USD por millón de tokens [entrada, salida],
     # con el nombre del modelo tal como aparece en el registro de auditoría. Vacío = costo no estimado.

@@ -1,0 +1,33 @@
+{
+  "technical_skills": [
+    "Python",
+    "SQL (BigQuery, PostgreSQL, SQL Server, MySQL)",
+    "Google Cloud Platform (BigQuery, Cloud Storage, Cloud Functions)",
+    "DBT",
+    "Apache Airflow",
+    "Power BI",
+    "Looker",
+    "Gemini API",
+    "GitHub Copilot",
+    "Git/GitHub"
+  ],
+  "work_history": [
+    {
+      "company": "Grupo Financiero e Inversiones del Pacífico S.A.",
+      "role": "Data Engineer & Controller de Procesos de Datos",
+      "responsibilities": [
+        "Liderar el diseño, construcción y mantenimiento de pipelines de datos ELT/ETL escalables utilizando Python y SQL en entornos de producción de alta disponibilidad.",
+        "Construir y mantener tableros de control ejecutivos en Power BI y Looker para el seguimiento de KPIs de ventas, margen financiero y eficiencia operacional.",
+        "Implementar modelos de transformación modular utilizando DBT y diseñar modelos dimensionales en Google BigQuery para soporte de decisiones comerciales.",
+        "Desarrollar e integrar agentes de asistencia basados en IA (GitHub Copilot y Gemini API) para optimizar la refactorización de código SQL y scripts de limpieza."
+      ]
+    },
+    {
+      "company": "Servicios Logísticos y Retail Cono Sur",
+      "role": "Analista Senior de Datos & Business Intelligence",
+      "responsibilities": [
+        "Consolidación de información de ventas e inventario multisucursal integrando datos de SQL Server y PostgreSQL hacia un data warehouse centralizado."
+      ]
+    }
+  ]
+}

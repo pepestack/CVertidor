@@ -1,0 +1,53 @@
+{
+  "technical_skills": [
+    "Python",
+    "SQL (BigQuery, PostgreSQL, SQL Server, MySQL)",
+    "Bash",
+    "Google Cloud Platform",
+    "DBT",
+    "Apache Airflow",
+    "Docker",
+    "Git/GitHub",
+    "Power BI",
+    "Looker",
+    "Tableau",
+    "Excel Avanzado",
+    "Gemini API",
+    "GitHub Copilot",
+    "ChatGPT Enterprise",
+    "VS Code"
+  ],
+  "work_history": [
+    {
+      "company": "Grupo Financiero e Inversiones del Pacífico S.A.",
+      "role": "Data Engineer & Controller de Procesos de Datos",
+      "responsibilities": [
+        "Liderar mesas de trabajo conjuntas entre equipos de Tecnología y unidades de Negocio para levantar requerimientos y fuentes de información.",
+        "Documentar exhaustivamente el diccionario de datos corporativo y definir políticas de gobierno y permisos de acceso.",
+        "Monitorear diariamente el flujo y la calidad de las cargas masivas, detectando anomalías y garantizando la integridad operacional.",
+        "Realizar auditorías periódicas de rendimiento, optimizando procesos y reduciendo tiempos de ejecución."
+      ]
+    },
+    {
+      "company": "Servicios Logísticos y Retail Cono Sur",
+      "role": "Analista Senior de Datos & Business Intelligence",
+      "responsibilities": [
+        "Análisis de datos históricos de demanda para apoyar la planificación de inventarios mediante modelos estadísticos descriptivos."
+      ]
+    },
+    {
+      "company": "Consultores de Gestión y Operaciones Ltda.",
+      "role": "Analista Junior de Procesos & Métricas",
+      "responsibilities": [
+        "Levantamiento, mapeo y documentación de procesos de negocio utilizando la notación BPMN en Bizagi."
+      ]
+    },
+    {
+      "company": "Banco de Inversiones Global",
+      "role": "Práctica Profesional – Área de Control de Gestión",
+      "responsibilities": [
+        "Automatización de la conciliación de datos financieros diarios utilizando macros de Excel."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "technical_skills": [
+    "Python",
+    "SQL (BigQuery, PostgreSQL, SQL Server, MySQL)",
+    "Google Cloud Platform (BigQuery, Cloud Storage, Cloud Functions)",
+    "dbt",
+    "Apache Airflow",
+    "Git/GitHub",
+    "Power BI",
+    "Looker",
+    "GitHub Copilot",
+    "Gemini API",
+    "Docker (Básico)"
+  ],
+  "work_history": [
+    {
+      "company": "Grupo Financiero e Inversiones del Pacífico S.A.",
+      "role": "Data Engineer & Controller de Procesos de Datos",
+      "responsibilities": [
+        "Design and structure dimensional data models (Star and Snowflake) in Google BigQuery to support corporate financial and commercial decisions.",
+        "Lead the design, construction, and maintenance of scalable ELT/ETL pipelines using Python and SQL in high-availability production environments.",
+        "Implement modular transformation models using dbt, ensuring version control, data lineage documentation, and automated quality testing.",
+        "Monitor daily data flows and quality of bulk loads using Apache Airflow DAGs, detecting real-time anomalies and ensuring operational integrity."
+      ]
+    },
+    {
+      "company": "Servicios Logísticos y Retail Cono Sur",
+      "role": "Analista Senior de Datos & Business Intelligence",
+      "responsibilities": [
+        "Creation of automated scripts in Python (Pandas, OpenPyXL) for the scheduled generation and delivery of daily reports to senior management."
+      ]
+    }
+  ]
+}

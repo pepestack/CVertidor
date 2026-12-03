@@ -47,14 +47,14 @@ flowchart TD
         RET -->|"menos de 2 fragmentos de experiencia<br/>(máx. 3 intentos)"| RET
         RET --> DRAFT["generate"]
         DRAFT --> VAL["validate<br/>chequeos y modelo de decisión"]
-        VAL -->|"rechazado<br/>(máx. 3 intentos)"| DRAFT
+        VAL -->|"rechazado<br/>(máx. 3 intentos y<br/>dentro del presupuesto de tokens)"| DRAFT
         VAL -->|dudoso| JUD["judge<br/>modelo revisor"]
         JUD -->|rechazado| DRAFT
     end
 
     VAL -->|aprobado| REV{{"human_review ⏸"}}
     JUD -->|aprobado| REV
-    VAL -->|sin resolver| ESC{{"human_escalation ⏸"}}
+    VAL -->|"sin resolver o sin<br/>presupuesto de tokens"| ESC{{"human_escalation ⏸"}}
     JUD -->|sin resolver| ESC
     DRAFT -->|"el modelo falla en un reintento<br/>(conserva el borrador)"| ESC
     VAL -->|"aprobado con --auto"| SAVE
@@ -104,10 +104,14 @@ flowchart TD
 | [`memory/`](./src/cvertidor/memory) | Checkpoints por hilo y memoria de largo plazo |
 | [`rag/`](./src/cvertidor/rag) | Fragmentación, sincronización con pgvector y recuperación |
 | [`validation/`](./src/cvertidor/validation) | Chequeos deterministas y umbrales |
-| [`llm/`](./src/cvertidor/llm) | Modelos por rol, respaldos, embeddings y cliente de la Decisions API |
+| [`llm/`](./src/cvertidor/llm) | Modelos por rol, respaldos, límites de uso, embeddings y cliente de la Decisions API |
 | [`ingestion/`](./src/cvertidor/ingestion) | Lectura de archivos (solo texto) y enmascarado de datos personales |
 | [`prompts/`](./src/cvertidor/prompts), [`schemas/`](./src/cvertidor/schemas), [`render/`](./src/cvertidor/render) | Prompts, esquemas Pydantic y salida en Markdown y HTML |
-| [`observability.py`](./src/cvertidor/observability.py) | Registro de auditoría local en JSONL |
+| [`observability.py`](./src/cvertidor/observability.py) | Registro de auditoría local en JSONL, categorías de error y recursos por nodo |
+| [`metrics.py`](./src/cvertidor/metrics.py) | Métricas de latencia, recursos, errores, calidad y consistencia sobre el registro |
+| [`benchmark.py`](./src/cvertidor/benchmark.py) | Matriz de escenarios repetidos y fallos forzados |
+| [`tracing.py`](./src/cvertidor/tracing.py) | Trazas opcionales en Langfuse, con enmascarado |
+| [`dashboard/app.py`](./dashboard/app.py) | Dashboard de monitoreo en Streamlit |
 
 ## Herramientas del agente
 
@@ -158,8 +162,8 @@ El nodo `plan` es determinista: no usa un modelo y se puede probar sin red. Deci
 Va de la capa más barata a la más cara:
 
 1. **Chequeos deterministas:** empresas, instituciones, certificaciones, años, habilidades y cifras deben existir en el CV original. También controla el idioma, la extensión y los marcadores sin resolver.
-2. **Modelo de decisión (Span-01 Lite):** entrega la probabilidad de que el CV invente datos u omita requisitos. Aprueba con `inventa_datos ≤ 0,15` y `omite_requisitos ≤ 0,4`, y rechaza con 0,65 o más en cualquiera.
-3. **Juez (modelo de lenguaje):** revisa los casos dudosos, o todos si no hay `OPENROUTER_API_KEY`.
+2. **Modelo de decisión (Gemini Decision 1, o Span-01 Lite en OpenRouter):** entrega la probabilidad de que el CV invente datos u omita requisitos. Aprueba con `inventa_datos ≤ 0,15` y `omite_requisitos ≤ 0,4`, y rechaza con 0,65 o más en cualquiera.
+3. **Juez (modelo de lenguaje):** revisa los casos dudosos, o todos si el modelo de decisión no está disponible.
 4. **Persona:** revisa el CV aprobado y decide lo que la automatización no resolvió.
 
 Lo que escribe una persona en una corrección cuenta como dato confirmado para esa ejecución, y el CV final lo advierte.
@@ -170,7 +174,7 @@ Lo que escribe una persona en una corrección cuenta como dato confirmado para e
 |---|---|---|
 | Extracción, análisis de oferta, generación, agente, juez | `gemini-3.1-flash-lite` | `gemini-3-flash-preview` |
 | Embeddings | `gemini-embedding-2` (768 dimensiones) | `all-MiniLM-L6-v2` local |
-| Decisión | `respan/span-01-lite:free` (OpenRouter, opcional) | Juez |
+| Decisión | `gemini-decision-1` (Decisions API de Gemini) | Juez |
 
 Cada rol se puede cambiar en `.env` con el formato `proveedor:modelo`, sin tocar el código. [`.env.example`](./.env.example) incluye un perfil con modelos gratuitos de OpenRouter. Pruebe cualquier cambio con `uv run cvertidor check-models`.
 
@@ -186,7 +190,9 @@ Cada rol se puede cambiar en `.env` con el formato `proveedor:modelo`, sin tocar
 | `cvertidor chat --thread ID` | Conversa con el agente sobre el CV del hilo |
 | `cvertidor chat --thread ID --mensaje "..."` | Envía un solo mensaje |
 | `cvertidor graph [--salida docs/grafo.md]` | Exporta el grafo en Mermaid |
-| `cvertidor check-models` | Prueba cada modelo con una llamada mínima |
+| `cvertidor check-models` | Prueba cada modelo con una llamada mínima y el estado de Langfuse |
+| `cvertidor metrics [--log ARCHIVO \| --bench CARPETA] [--json]` | Métricas de observabilidad del registro de auditoría |
+| `cvertidor bench [--escenarios ...] [--repeticiones N]` | Ejecuta la matriz de escenarios del benchmark |
 
 Anteponga `uv run` a cada comando. Códigos de salida: `0` correcto, `2` error de entrada o base de datos, `3` proveedor saturado o sin cuota, `4` decisión pendiente.
 
@@ -204,17 +210,18 @@ Anteponga `uv run` a cada comando. Códigos de salida: `0` correcto, `2` error d
 uv run pytest
 ```
 
-Las 127 pruebas no llaman a ningún modelo: usan modelos falsos, y un bloqueo en [`tests/conftest.py`](./tests/conftest.py) hace fallar cualquier conexión fuera de la máquina. No gastan tokens ni requieren claves.
+Las 133 pruebas no llaman a ningún modelo: usan modelos falsos, y un bloqueo en [`tests/conftest.py`](./tests/conftest.py) hace fallar cualquier conexión fuera de la máquina. No gastan tokens ni requieren claves.
 
 - [`docs/evidencia/escenarios.md`](./docs/evidencia/escenarios.md): salida real de cada escenario.
 - [`docs/evidencia/pruebas.txt`](./docs/evidencia/pruebas.txt): resultado de la suite.
 - [`docs/evidencia/auditoria_ejemplo.jsonl`](./docs/evidencia/auditoria_ejemplo.jsonl): eventos de auditoría de esos escenarios.
+- [`docs/evidencia/ep3/`](./docs/evidencia/ep3): benchmarks de observabilidad, análisis de registros y capturas del dashboard (ver [Observabilidad](#observabilidad)).
 
 ### Mediciones que respaldan la configuración
 
 Medido con el CV ficticio de `samples/`; los valores pueden cambiar con otros CV.
 
-**Modelo de decisión, Span-01 Lite:**
+**Modelo de decisión, Span-01 Lite (modelo por defecto hasta EP2):**
 
 | Caso | `inventa_datos` | `omite_requisitos` |
 |---|---|---|
@@ -230,11 +237,94 @@ La habilidad agregada no se rechaza por puntaje; la detectan los chequeos determ
 
 **Tokens por ejecución,** con el mismo CV y oferta (escenarios 1 y 2): unos 6.600 en la primera y unos 2.400 al reutilizar la memoria.
 
+## Observabilidad
+
+```mermaid
+flowchart LR
+    subgraph AG["Agente (run, resume, chat)"]
+        N["Cada nodo del grafo<br/>envuelto en audited()"]
+        S["run_summary<br/>al terminar cada invocación"]
+    end
+    N --> LOG[("logs/audit.jsonl<br/>un evento por nodo")]
+    S --> LOG
+    N -. "opcional: callbacks<br/>enmascarados" .-> LF["Langfuse<br/>trazas y puntajes"]
+    B["cvertidor bench"] --> BF[("benchmarks/&lt;fecha&gt;/<br/>audit.jsonl, runs.jsonl, outputs/")]
+    LOG --> M["metrics.py<br/>funciones puras"]
+    BF --> M
+    M --> CLI["cvertidor metrics"]
+    M --> DASH["Dashboard Streamlit"]
+```
+
+El registro local es la fuente principal y funciona sin conexión. Langfuse es una capa opcional encima.
+
+### Qué se registra
+
+Cada nodo deja un evento en `logs/audit.jsonl` (se rota a `audit.jsonl.1` al superar 5 MB):
+
+| Campo | Contenido |
+|---|---|
+| `run_id`, `thread_id`, `event_id`, `seq` | Identifican la ejecución, el hilo y el orden del evento |
+| `node`, `status`, `seconds` | Nodo, resultado (`ok`, `paused`, `error`) y duración |
+| `rss_mb`, `rss_delta_mb`, `cpu_seconds` | Memoria del proceso y tiempo de CPU del nodo |
+| `model`, `input_tokens`, `output_tokens` | Modelo que respondió y tokens de la llamada |
+| `attempt`, `verdict`, `source`, `scores` | Intento, veredicto de la validación y sus puntajes |
+| `error`, `error_category` | Clase y categoría del error (`rate_limit`, `unavailable`, `timeout`, `schema`, `network`, `auth`, `decision_api`, `other`) |
+| `model_failures` | Fallos de cada modelo de la cadena, aunque el respaldo los haya resuelto |
+| `token_budget_exceeded` | En la escalación: si se alcanzó `MAX_TOKENS_PER_RUN` |
+
+Al terminar cada invocación se agrega un evento `run_summary` con el resultado, la duración, los tokens, las llamadas, el costo estimado, los intentos, los puntajes finales y la cobertura de requisitos. El registro no guarda textos del CV ni de la oferta.
+
+### Métricas
+
+`uv run cvertidor metrics` calcula sobre el registro (o `--bench` sobre una carpeta de benchmark):
+
+| Métrica | Cálculo | Indicador |
+|---|---|---|
+| Aprobación al primer intento | Ejecuciones cuyo primer borrador se aprobó automáticamente / ejecuciones validadas | IE1 precisión |
+| Aprobación final | Ejecuciones con veredicto final aprobado / ejecuciones validadas | IE1 precisión |
+| Rechazo por chequeos | Validaciones rechazadas por los chequeos deterministas / validaciones | IE1 precisión |
+| Puntajes `inventa_datos`, `omite_requisitos` | Distribución (p50, p95, máx.) del puntaje final del modelo de decisión | IE1 precisión |
+| Cobertura de requisitos | Requisitos de la oferta presentes en el CV / requisitos | IE1 precisión |
+| Consistencia | Jaccard promedio entre pares de salidas del mismo escenario (habilidades, cargos, responsabilidades) y veredicto más frecuente / ejecuciones | IE1 consistencia |
+| Tasa de error | Nodos con error / nodos ejecutados; ejecuciones con error / ejecuciones; conteo por categoría, nodo y modelo | IE1 errores |
+| Latencia | p50, p95 y máx. por nodo (sin las pausas humanas) y de extremo a extremo, separando ejecuciones en frío y con memoria | IE2 latencia |
+| Recursos | Tokens y llamadas por ejecución, tokens por nodo, CPU por ejecución, memoria máxima y costo con `MODEL_PRICES` | IE2 recursos |
+
+### Benchmark
+
+```bash
+uv run cvertidor bench                                  # 3 ofertas × 5 repeticiones + 2 fallos forzados
+uv run cvertidor bench --repeticiones 2 --sin-fallos    # versión reducida
+uv run cvertidor metrics --bench benchmarks/<carpeta>
+```
+
+Usa `--auto`: si el grafo pide una decisión, responde "descartar". La primera repetición de cada oferta procesa el CV desde cero y las demás reutilizan la memoria. Los fallos forzados son `falla_inventa` (el primer borrador agrega una habilidad inexistente) y `falla_modelo` (además, el modelo falla en el reintento). Un error de un caso se registra como dato y la matriz sigue.
+
+### Dashboard
+
+```bash
+uv run --group dashboard streamlit run dashboard/app.py
+```
+
+Lee el registro en vivo, los benchmarks de `docs/evidencia/ep3/` y los de `benchmarks/`. Tiene filtros por fecha, escenario, modelo y resultado, y pestañas de resumen, latencia, recursos, calidad y consistencia, errores y la traza de una ejecución.
+
+### Langfuse (opcional)
+
+Con `LANGFUSE_PUBLIC_KEY` y `LANGFUSE_SECRET_KEY` en `.env`, cada invocación es una traza con sus nodos y llamadas a modelos (sesión = hilo; el `run_id` la enlaza con el registro local), y los puntajes de la validación se envían como scores. Sin las claves no se importa Langfuse ni se abre ninguna conexión.
+
+### Límites de uso y presupuesto
+
+- `MODEL_RPM`: llamadas por minuto por modelo; el agente espera su turno en vez de recibir un 429.
+- Un modelo que agota su cupo diario se omite el resto de la ejecución y se usa su respaldo.
+- `MAX_TOKENS_PER_RUN` (30.000 por defecto): al alcanzarlo no se reintenta la generación ni se llama al juez, y decide una persona.
+
 ## Privacidad
 
 - Antes de la extracción se enmascaran correos, teléfonos, RUT y URL. Los valores reales se restauran localmente.
 - Consultas, fragmentos y contexto de generación van enmascarados, incluido el nombre. Esto cubre lo que reciben el modelo de decisión, el juez y el agente.
-- El registro de auditoría no guarda textos del CV ni de la oferta, y el candidato aparece como un hash.
+- El registro de auditoría no guarda textos del CV ni de la oferta, y el candidato aparece como un hash. Las respuestas de una persona solo se registran como "hubo comentario", sin su texto.
+- Langfuse (opcional) recibe las entradas y salidas de los nodos enmascaradas: sin el texto original del CV, sin correos, teléfonos, RUT ni URL, y con el nombre y la ubicación del candidato reemplazados. La llamada que estructura el CV no se envía.
+- Los benchmarks de evidencia se revisan con `find_personal_data` antes de publicarse.
 
 **Límites:** el modelo de extracción sí recibe el nombre, y las empresas, instituciones y fechas llegan a los modelos; con ellos se puede identificar a una persona. PostgreSQL guarda el CV original y sus datos de contacto, y los metadatos de los fragmentos incluyen un identificador derivado del nombre. No use CV reales sin revisar las condiciones de su proveedor, ni una base remota sin evaluar esos datos.
 
@@ -243,8 +333,9 @@ La habilidad agregada no se rechaza por puntaje; la detectan los chequeos determ
 - Solo tiene interfaz de línea de comandos y notebook, sin servicio web.
 - Los umbrales se calibraron con un solo CV ficticio.
 - Nada verifica automáticamente que una corrección se haya aplicado; se revisa en la vista previa. Lo que escribe la persona se acepta como cierto.
-- El modelo de decisión usa una API en fase alfa de OpenRouter. Si falla, decide el juez.
+- Si el modelo de decisión no responde, decide el juez.
 - La API de Gemini puede responder 503 en horas de alta demanda, incluso en ambos modelos; la CLI lo informa y termina con el código 3.
 - Los PDF escaneados no se leen: no hay OCR.
-- La integración con Langfuse quedó pospuesta. La trazabilidad actual es el registro local de `logs/audit.jsonl`.
+- Los límites de uso (`MODEL_RPM`, cupo diario) son del proceso: no conocen otras ejecuciones simultáneas ni el uso ya consumido en el día.
+- Los benchmarks de evidencia usan un solo CV ficticio y pocas repeticiones.
 

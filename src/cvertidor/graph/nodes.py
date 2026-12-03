@@ -7,7 +7,7 @@ from langchain_core.documents import Document
 from langgraph.config import get_store
 from langgraph.types import interrupt
 
-from cvertidor.graph.edges import MAX_RETRIEVAL_ATTEMPTS, has_work_history
+from cvertidor.graph.edges import MAX_RETRIEVAL_ATTEMPTS, has_work_history, over_budget, tokens_used
 from cvertidor.graph.planning import LANGUAGE_NAMES, build_plan
 from cvertidor.graph.state import AgentContext, AgentState
 from cvertidor.ingestion.pii import scrub_pii
@@ -510,8 +510,14 @@ def human_escalation(state: AgentState, ctx: AgentContext) -> dict:
     resets = state.get("escalation_resets", 0)
     # Corregir da más intentos automáticos solo una vez, para no entrar en un bucle sin fin
     options = ESCALATION_OPTIONS if resets < MAX_ESCALATION_RESETS else [o for o in ESCALATION_OPTIONS if o != "corregir"]
-    answer = _ask_human("escalation", "La validación automática no aprobó el CV. ¿Qué desea hacer?", options, state)
-    update = {"human_decision": answer["action"], "audit": _human_audit("escalation", state, answer)}
+    question = "La validación automática no aprobó el CV. ¿Qué desea hacer?"
+    budget_exceeded = over_budget(state)
+    if budget_exceeded:
+        question = (f"Se alcanzó el presupuesto de tokens de la ejecución ({tokens_used(state):,} de "
+                    f"{state['token_budget']:,}) sin un CV aprobado. ¿Qué desea hacer?")
+    answer = _ask_human("escalation", question, options, state)
+    update = {"human_decision": answer["action"],
+              "audit": _human_audit("escalation", state, answer) | {"token_budget_exceeded": budget_exceeded}}
     if answer["action"] == "corregir":
         update.update(_human_correction(state, answer["feedback"]), generation_attempts=0,
                       draft_repeated=False, escalation_resets=resets + 1)

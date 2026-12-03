@@ -21,6 +21,7 @@ from cvertidor.llm.providers import message_text
 from cvertidor.memory.checkpointer import open_checkpointer
 from cvertidor.memory.store import open_store
 from cvertidor.observability import AuditLog
+from cvertidor.tracing import send_scores, trace_config
 from cvertidor.pipeline import (
     CANDIDATE_TOKEN,
     InputError,
@@ -134,10 +135,13 @@ def _summary(state: dict) -> dict[str, Any]:
 
 
 def _invoke(graph, payload, config: dict, ctx: AgentContext, kind: str) -> dict:
-    """Invoca el grafo y registra el resumen de la invocación, también si falla"""
+    """Invoca el grafo y registra el resumen de la invocación, también si falla. Con Langfuse
+    activado, la invocación es además una traza de la sesión del hilo"""
+    config = {**config, **trace_config(ctx.settings, ctx.thread_id, ctx.audit.run_id, kind)}
     with ctx.audit.invocation(kind, ctx.settings.model_prices) as summary:
         state = graph.invoke(payload, config=config, context=ctx)
         summary.update(_summary(state))
+    send_scores(ctx.settings, config, summary)
     return state
 
 
@@ -218,7 +222,7 @@ def run_agent(
         state = _invoke(
             graph,
             {"mode": "run", "cv_text": cv_text, "job_text": job_text, "run_id": run_id, "auto_approve": auto_approve,
-             "warnings": None, "metrics": None},
+             "token_budget": settings.max_tokens_per_run or None, "warnings": None, "metrics": None},
             _thread_config(thread_id), ctx, "run",
         )
     return _outcome(state, ctx)
