@@ -158,8 +158,8 @@ El nodo `plan` es determinista: no usa un modelo y se puede probar sin red. Deci
 Va de la capa más barata a la más cara:
 
 1. **Chequeos deterministas:** empresas, instituciones, certificaciones, años, habilidades y cifras deben existir en el CV original. También controla el idioma, la extensión y los marcadores sin resolver.
-2. **Modelo de decisión (Span-01 Lite):** entrega la probabilidad de que el CV invente datos u omita requisitos. Aprueba con `inventa_datos ≤ 0,15` y `omite_requisitos ≤ 0,4`, y rechaza con 0,65 o más en cualquiera.
-3. **Juez (modelo de lenguaje):** revisa los casos dudosos, o todos si no hay `OPENROUTER_API_KEY`.
+2. **Modelo de decisión (Gemini Decision 1, o Span-01 Lite en OpenRouter):** entrega la probabilidad de que el CV invente datos u omita requisitos. Aprueba con `inventa_datos ≤ 0,15` y `omite_requisitos ≤ 0,4`, y rechaza con 0,65 o más en cualquiera.
+3. **Juez (modelo de lenguaje):** revisa los casos dudosos, o todos si el modelo de decisión no está disponible.
 4. **Persona:** revisa el CV aprobado y decide lo que la automatización no resolvió.
 
 Lo que escribe una persona en una corrección cuenta como dato confirmado para esa ejecución, y el CV final lo advierte.
@@ -170,7 +170,7 @@ Lo que escribe una persona en una corrección cuenta como dato confirmado para e
 |---|---|---|
 | Extracción, análisis de oferta, generación, agente, juez | `gemini-3.1-flash-lite` | `gemini-3-flash-preview` |
 | Embeddings | `gemini-embedding-2` (768 dimensiones) | `all-MiniLM-L6-v2` local |
-| Decisión | `respan/span-01-lite:free` (OpenRouter, opcional) | Juez |
+| Decisión | `gemini-decision-1` (Decisions API de Gemini) | Juez |
 
 Cada rol se puede cambiar en `.env` con el formato `proveedor:modelo`, sin tocar el código. [`.env.example`](./.env.example) incluye un perfil con modelos gratuitos de OpenRouter. Pruebe cualquier cambio con `uv run cvertidor check-models`.
 
@@ -214,7 +214,7 @@ Las 127 pruebas no llaman a ningún modelo: usan modelos falsos, y un bloqueo en
 
 Medido con el CV ficticio de `samples/`; los valores pueden cambiar con otros CV.
 
-**Modelo de decisión, Span-01 Lite:**
+**Modelo de decisión, Span-01 Lite (modelo por defecto hasta EP2):**
 
 | Caso | `inventa_datos` | `omite_requisitos` |
 |---|---|---|

@@ -1,3 +1,4 @@
+import json
 import httpx
 import pytest
 
@@ -55,27 +56,46 @@ def test_umbrales(scores, status):
     assert status_from_scores(scores) == status
 
 
-def _transport(status: int, payload: dict, seen: list | None = None) -> httpx.MockTransport:
+def _transport(*responses: tuple[int, dict], seen: list | None = None) -> httpx.MockTransport:
+    """Responde en orden con cada (estado, cuerpo); el último se repite"""
+    queue = list(responses)
+
     def handler(request: httpx.Request) -> httpx.Response:
         if seen is not None:
             seen.append(request)
+        status, payload = queue.pop(0) if len(queue) > 1 else queue[0]
         return httpx.Response(status, json=payload)
     return httpx.MockTransport(handler)
 
 
-def test_cliente_de_decisiones(make_settings):
-    answers = {name: {"type": "noul", "noul": 0.1} for name in ("inventa_datos", "omite_requisitos")}
-    seen = []
-    result = evaluate_draft("contexto", ["Python"], "cv", make_settings(),
-                            transport=_transport(200, {"model": "respan/x", "answers": answers}, seen))
-    assert result.scores == {"inventa_datos": 0.1, "omite_requisitos": 0.1}
-    assert result.model == "respan/x"
-    # Respan exige el estado como conversación
-    assert b'"output":{"role":"assistant","content":"cv"}' in seen[0].content.replace(b": ", b":").replace(b", ", b",")
+def test_cliente_de_decisiones(make_settings, monkeypatch):
+    from cvertidor.llm import decisions, limits
 
-    with pytest.raises(DecisionError):
-        evaluate_draft("c", [], "cv", make_settings(), transport=_transport(429, {"error": "cupo"}))
+    monkeypatch.setattr(limits, "backoff", lambda attempt: 0)
+    answers = {name: {"type": "noul", "noul": 0.1} for name in ("inventa_datos", "omite_requisitos")}
+    gemini = make_settings(model_rpm={})
+
+    # Gemini (por defecto): un 503 se reintenta; el borrador va dentro del texto compartido
+    seen = []
+    result = evaluate_draft("contexto", ["Python"], "cv", gemini, transport=_transport(
+        (503, {"error": "alta demanda"}), (200, {"answers": answers, "usage": {"total_input_tokens": 90}}), seen=seen))
+    assert result.scores == {"inventa_datos": 0.1, "omite_requisitos": 0.1}
+    assert (result.model, result.input_tokens, len(seen)) == ("gemini-decision-1", 90, 2)
+    assert seen[0].url == decisions.GOOGLE_URL and seen[0].headers["x-goog-api-key"] == "g-prueba"
+    body = json.loads(seen[0].content)
+    assert body["model"] == "models/gemini-decision-1" and body["input"].endswith("Assistant output:\ncv")
+
+    # OpenRouter (Respan) exige el estado como conversación
+    seen = []
+    result = evaluate_draft("contexto", ["Python"], "cv", make_settings(decision_model="respan/x", model_rpm={}),
+                            transport=_transport((200, {"model": "respan/x", "answers": answers}), seen=seen))
+    assert result.model == "respan/x"
+    assert json.loads(seen[0].content)["state"]["output"] == {"role": "assistant", "content": "cv"}
+
+    with pytest.raises(DecisionError) as error:
+        evaluate_draft("c", [], "cv", gemini, transport=_transport((403, {"error": "clave"})))
+    assert error.value.status_code == 403
     with pytest.raises(DecisionError, match="inesperada"):
-        evaluate_draft("c", [], "cv", make_settings(), transport=_transport(200, {"answers": {"inventa_datos": {"type": "score"}}}))
-    with pytest.raises(DecisionError, match="OPENROUTER_API_KEY"):
-        evaluate_draft("c", [], "cv", make_settings(openrouter_api_key=None))
+        evaluate_draft("c", [], "cv", gemini, transport=_transport((200, {"answers": {"inventa_datos": {"type": "score"}}})))
+    with pytest.raises(DecisionError, match="GOOGLE_API_KEY"):
+        evaluate_draft("c", [], "cv", make_settings(google_api_key=None))

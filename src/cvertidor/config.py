@@ -92,9 +92,10 @@ class Settings(BaseSettings):
 
     embedding_model: str = "google:models/gemini-embedding-2"
 
-    # Modelo de la Decisions API de OpenRouter (gratuito). Sin OPENROUTER_API_KEY la validación
-    # usa los chequeos deterministas y el juez (ESCALATION_MODEL)
-    decision_model: str = "respan/span-01-lite:free"
+    # Modelo de una Decisions API: "google:<modelo>" (Gemini, GOOGLE_API_KEY) u "openrouter:<modelo>"
+    # (sin prefijo = openrouter, OPENROUTER_API_KEY). Si no está disponible, la validación usa los
+    # chequeos deterministas y el juez (ESCALATION_MODEL)
+    decision_model: str = "google:gemini-decision-1"
 
     # Reintentos con backoff exponencial ante 429/5xx y tiempo máximo por llamada (segundos).
     # Solo el último modelo de cada cadena reintenta; los anteriores ceden de inmediato al respaldo
@@ -104,7 +105,7 @@ class Settings(BaseSettings):
     # en vez de recibir un 429. Por defecto, el nivel gratuito de Gemini para los modelos por defecto;
     # en .env como JSON: MODEL_RPM={"<modelo>": <rpm>}. Un modelo sin entrada no se limita
     model_rpm: dict[str, float] = Field(
-        default_factory=lambda: {"gemini-3.1-flash-lite": 15, "gemini-3-flash-preview": 5},
+        default_factory=lambda: {"gemini-3.1-flash-lite": 15, "gemini-3-flash-preview": 5, "gemini-decision-1": 200},
         validation_alias="MODEL_RPM",
     )
 

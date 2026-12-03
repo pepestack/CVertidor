@@ -82,7 +82,7 @@ def backoff(attempt: int) -> float:
     return min(MAX_BACKOFF, 2.0 ** attempt) + random.uniform(0, 1)
 
 
-def _note_failure(model: str, error: BaseException, seconds: float, retry_in: float | None = None) -> str:
+def note_failure(model: str, error: BaseException, seconds: float, retry_in: float | None = None) -> str:
     from cvertidor.observability import classify_error
 
     daily = is_daily_quota(error)
@@ -111,7 +111,7 @@ def guarded(runnable: Runnable, model: str, fallbacks: list[str] = (), retries: 
     def call(value: Any, config: RunnableConfig) -> Any:
         if model in _exhausted:
             error = QuotaExhaustedError(f"{model}: cupo diario agotado en esta ejecución")
-            _note_failure(model, error, 0.0)
+            note_failure(model, error, 0.0)
             raise error
         attempt = 0
         while True:
@@ -124,7 +124,7 @@ def guarded(runnable: Runnable, model: str, fallbacks: list[str] = (), retries: 
                 retry = (alone and attempt <= retries and not is_daily_quota(error)
                          and classify_error(error) in TRANSIENT)
                 wait = backoff(attempt) if retry else None
-                _note_failure(model, error, time.perf_counter() - start, wait)
+                note_failure(model, error, time.perf_counter() - start, wait)
                 if not retry:
                     raise
                 time.sleep(wait)

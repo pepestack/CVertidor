@@ -30,11 +30,11 @@ st.set_page_config(page_title="CVertidor · Monitoreo", layout="wide")
 # --- Datos ---------------------------------------------------------------------------------
 
 def sources() -> dict[str, Path]:
-    """Fuentes disponibles: el registro en vivo, la evidencia del benchmark y los benchmarks locales"""
+    """Fuentes disponibles: el registro en vivo, los benchmarks de evidencia y los benchmarks locales"""
     found = {"Registro en vivo (logs/audit.jsonl)": Path("logs") / AUDIT_FILE}
-    evidence = Path("docs/evidencia/ep3/benchmark")
-    if (evidence / AUDIT_FILE).exists():
-        found["Benchmark de evidencia (docs/evidencia/ep3)"] = evidence
+    for evidence in sorted(Path("docs/evidencia/ep3").glob("benchmark*")):
+        if (evidence / AUDIT_FILE).exists():
+            found[f"Evidencia: {evidence.name} (docs/evidencia/ep3)"] = evidence
     for folder in sorted(Path("benchmarks").glob("*"), reverse=True):
         if (folder / AUDIT_FILE).exists():
             found[f"Benchmark {folder.name}"] = folder
