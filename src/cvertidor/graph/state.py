@@ -35,6 +35,8 @@ class AgentState(TypedDict, total=False):
     run_id: str
     # Omite la revisión humana de un CV aprobado (la escalación siempre pregunta)
     auto_approve: bool
+    # Tokens máximos de la ejecución (MAX_TOKENS_PER_RUN); None = sin límite
+    token_budget: int | None
     # load_memory: qué se reutilizó de la memoria de largo plazo
     runs_in_thread: int
     cv_hash: str

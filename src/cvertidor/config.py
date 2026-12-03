@@ -109,6 +109,10 @@ class Settings(BaseSettings):
         validation_alias="MODEL_RPM",
     )
 
+    # Presupuesto de tokens (entrada + salida) por ejecución: al alcanzarlo no se reintenta la
+    # generación ni se llama al juez, y decide una persona. 0 = sin límite
+    max_tokens_per_run: int = 30_000
+
     # Precios para estimar el costo de cada ejecución, en USD por millón de tokens [entrada, salida],
     # con el nombre del modelo tal como aparece en el registro de auditoría. Vacío = costo no estimado.
     # En .env como JSON, con los precios vigentes del proveedor: MODEL_PRICES={"<modelo>": [<entrada>, <salida>]}

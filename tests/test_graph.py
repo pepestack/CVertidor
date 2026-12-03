@@ -469,6 +469,25 @@ def test_correcciones_se_acumulan_editan_el_borrador_y_pueden_agregar_datos(fake
     assert next_run.human_corrections == [] and "Claude Code" not in next_run.parsed_cv.technical_skills
 
 
+def test_presupuesto_de_tokens_corta_reintentos_y_juez(fake_world):
+    # Cada llamada falsa usa 15 tokens: extracción + oferta + primera generación = 45
+    fake_world["settings"].max_tokens_per_run = 40
+    fake_world["decision"]["value"] = DecisionResult({"inventa_datos": 0.96, "omite_requisitos": 0.01})
+
+    pending = fake_world["run"](thread_id="presupuesto")
+    assert (pending.kind, pending.attempts, fake_world["calls"]["generate"]) == ("escalation", 1, 1)
+    assert "presupuesto de tokens" in pending.question
+    fake_world["resume"]("presupuesto", "descartar")
+    events = [json.loads(line) for line in (fake_world["settings"].log_dir / "audit.jsonl").open(encoding="utf-8")]
+    decided = [e for e in events if e["node"] == "human_escalation" and e["status"] == "ok"]
+    assert [e["token_budget_exceeded"] for e in decided] == [True]
+
+    # Un resultado dudoso tampoco llama al juez (ahora el CV y la oferta vienen de la memoria: 15 tokens)
+    fake_world["settings"].max_tokens_per_run = 10
+    fake_world["decision"]["value"] = DecisionResult({"inventa_datos": 0.4, "omite_requisitos": 0.01})
+    assert fake_world["run"]().kind == "escalation" and fake_world["calls"]["judge"] == 0
+
+
 def test_escalacion_permite_corregir_una_sola_vez(fake_world):
     fake_world["decision"]["value"] = DecisionResult({"inventa_datos": 0.96, "omite_requisitos": 0.01})
 

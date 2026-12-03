@@ -222,7 +222,7 @@ def run_agent(
         state = _invoke(
             graph,
             {"mode": "run", "cv_text": cv_text, "job_text": job_text, "run_id": run_id, "auto_approve": auto_approve,
-             "warnings": None, "metrics": None},
+             "token_budget": settings.max_tokens_per_run or None, "warnings": None, "metrics": None},
             _thread_config(thread_id), ctx, "run",
         )
     return _outcome(state, ctx)
