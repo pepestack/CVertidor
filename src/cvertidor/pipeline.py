@@ -20,7 +20,7 @@ from cvertidor.ingestion.pii import MaskResult, mask_pii, scrub_pii, unmask
 from cvertidor.llm.providers import StructuredOutputError, get_structured_model
 from cvertidor.prompts.generation import GENERATION_PROMPT, REVISION_BLOCK, VALIDATION_REVISION_BLOCK
 from cvertidor.prompts.parsing import PARSING_PROMPT
-from cvertidor.schemas.cv import StandardCV, WorkExperience
+from cvertidor.schemas.cv import Project, StandardCV, WorkExperience
 from cvertidor.text import normalize
 from cvertidor.tracing import untraced
 from cvertidor.validation.checks import MAX_RESPONSIBILITIES, YEAR_RE
@@ -211,6 +211,19 @@ def _source_role(work: WorkExperience, original: StandardCV) -> WorkExperience |
     return by_years[0] if len(by_years) == 1 else None
 
 
+def _source_project(project: Project, original: StandardCV) -> Project | None:
+    """El proyecto del CV original que corresponde a `project`: por nombre, fechas o años,
+    con el mismo criterio que _source_role. None si no se puede saber cuál"""
+    candidates = original.projects or []
+    for same in (lambda p: _compact(p.name) == _compact(project.name),
+                 lambda p: bool(project.duration) and _compact(p.duration or "") == _compact(project.duration)):
+        if matches := [p for p in candidates if same(p)]:
+            return matches[0]
+    years = set(YEAR_RE.findall(project.duration or ""))
+    by_years = [p for p in candidates if years and set(YEAR_RE.findall(p.duration or "")) == years]
+    return by_years[0] if len(by_years) == 1 else None
+
+
 def _most_relevant_responsibilities(work: WorkExperience, retrieved_docs: Sequence[Document]) -> list[str]:
     """Primero las recuperadas para la oferta, en ese orden, y luego las demás del CV original.
     `sub_chunk_index` es la posición entre las responsabilidades no vacías (ver chunking)"""
@@ -265,6 +278,10 @@ def restore_roles(adapted: StandardCV, original: StandardCV) -> None:
     for work in adapted.work_history:
         if source := _source_role(work, original):
             work.role = source.role
+    # Igual con los nombres de los proyectos, que los modelos también traducen
+    for project in adapted.projects or []:
+        if source := _source_project(project, original):
+            project.name = source.name
 
 
 def ensure_db_available(db_url: str) -> None:

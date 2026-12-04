@@ -35,6 +35,7 @@ FORMATO
 - Mantén el CV conciso y orientado a una página.
 - Cada cargo incluido lleva entre 2 y 4 responsabilidades tomadas del contexto (todas las que haya, si son menos); nunca lo dejes sin ellas.
 - Conserva la sección de experiencia laboral aunque la oferta sea poco afín: elige lo más transferible.
+- Los proyectos del contexto van en `projects`, con su nombre, organización y fechas sin alterar y entre 1 y 3 logros cada uno. Nunca muevas un proyecto a `work_history` ni un cargo a `projects`.
 - Prioriza información relevante sobre información exhaustiva."""
     ),
     (

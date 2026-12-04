@@ -18,6 +18,7 @@ REGLAS
 - Los datos de contacto pueden venir como marcadores entre corchetes, por ejemplo [EMAIL_1], [TELEFONO_1] o [URL_2]. Cópialos tal cual en el campo que corresponda; no los reemplaces ni los inventes.
 - Conserva textualmente nombres, empresas, cargos, fechas, cifras e instituciones.
 - Cada responsabilidad o logro de un cargo va como un elemento separado de `responsibilities`, redactado como en el original.
+- Los proyectos académicos, personales o de código abierto van en `projects`, nunca en `work_history`, con cada logro o tarea como un elemento separado de `highlights`. Empleos, prácticas, trabajo freelance y voluntariado van en `work_history`.
 - `technical_skills` contiene solo las habilidades listadas como tales en el CV, no herramientas deducidas de la experiencia.
 - `professional_summary`: copia el resumen o perfil del CV si existe; si no existe, déjalo en null. No lo redactes tú.
 - Mantén el idioma original del CV."""

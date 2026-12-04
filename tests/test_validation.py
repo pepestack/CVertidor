@@ -125,3 +125,37 @@ def test_cliente_de_decisiones(make_settings, monkeypatch):
         evaluate_draft("c", [], "cv", gemini, transport=_transport((200, {"answers": {"inventa_datos": {"type": "score"}}})))
     with pytest.raises(DecisionError, match="GOOGLE_API_KEY"):
         evaluate_draft("c", [], "cv", make_settings(google_api_key=None))
+
+
+def test_seccion_de_proyectos(sample_cv):
+    from cvertidor.pipeline import restore_roles
+    from cvertidor.rag.chunking import create_cv_documents
+    from cvertidor.rag.retrieval import format_docs
+    from cvertidor.render import cv_to_html, cv_to_markdown
+    from cvertidor.schemas.cv import Project
+
+    original = sample_cv.model_copy(update={"projects": [
+        Project(name="Sistema de reservas", organization="Instituto Austral", duration="Agosto 2026 – Presente",
+                highlights=["Backend en Flask", "Despliegue en Render"]),
+    ]}, deep=True)
+
+    docs = [d for d in create_cv_documents(original) if d.metadata["section"] == "projects"]
+    assert [d.metadata["sub_chunk_index"] for d in docs] == [0, 1]
+    assert format_docs(docs) == ("--- Chunk (projects) ---\nProyecto: Sistema de reservas - Instituto Austral\n"
+                                 "Duración: Agosto 2026 – Presente\nLogros:\n- Backend en Flask\n- Despliegue en Render")
+
+    # El nombre traducido vuelve al original; el proyecto pasa los chequeos y se muestra en su sección
+    draft = original.model_copy(deep=True)
+    draft.projects[0].name = "Reservation system"
+    restore_roles(draft, original)
+    assert draft.projects[0].name == "Sistema de reservas"
+    assert run_checks(draft, original, "es") == []
+    assert "## Proyectos\n\n### Sistema de reservas - Instituto Austral (Agosto 2026 – Presente)" in cv_to_markdown(draft)
+    assert "<h2>Projects</h2>" in cv_to_html(draft, lang="en")
+
+    draft.projects.append(Project(name="App de delivery", duration="2023", highlights=[f"Tarea {x}" for x in "abcde"]))
+    draft.projects[0].duration = "2021"
+    draft.projects[0].highlights = [f"Tarea {x}" for x in "abcde"]
+    issues = " | ".join(run_checks(draft, original, "es"))
+    for expected in ("'App de delivery' no está", "Las fechas del proyecto", "máximo es 4"):
+        assert expected in issues

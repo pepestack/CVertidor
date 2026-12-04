@@ -7,7 +7,7 @@ from langchain_core.documents import Document
 from langgraph.config import get_store
 from langgraph.types import interrupt
 
-from cvertidor.graph.edges import MAX_RETRIEVAL_ATTEMPTS, has_work_history, over_budget, tokens_used
+from cvertidor.graph.edges import EXPERIENCE_SECTIONS, MAX_RETRIEVAL_ATTEMPTS, has_experience, over_budget, tokens_used
 from cvertidor.graph.planning import LANGUAGE_NAMES, build_plan
 from cvertidor.graph.state import AgentContext, AgentState
 from cvertidor.ingestion.pii import scrub_pii
@@ -102,6 +102,7 @@ def ingest_cv(state: AgentState, ctx: AgentContext) -> dict:
             "contact_discarded": len(removed),
             "roles": len(parsed_cv.work_history),
             "responsibilities": sum(len(w.responsibilities) for w in parsed_cv.work_history),
+            "projects": len(parsed_cv.projects or []),
         },
     }
 
@@ -234,11 +235,11 @@ def retrieve(state: AgentState, ctx: AgentContext) -> dict:
             docs.append(doc)
 
     attempts = attempt + 1
-    enough = has_work_history(docs)
+    enough = has_experience(docs)
     warnings = []
     if not enough and attempts >= MAX_RETRIEVAL_ATTEMPTS:
         decision = "generar_sin_experiencia"
-        warnings.append("Ninguna experiencia laboral superó el filtro de similitud, ni con consultas más amplias.")
+        warnings.append("Ninguna experiencia laboral ni proyecto superó el filtro de similitud, ni con consultas más amplias.")
     else:
         decision = "suficiente" if enough else "reintentar"
 
@@ -254,6 +255,7 @@ def retrieve(state: AgentState, ctx: AgentContext) -> dict:
             "found": len(found),
             "total": len(docs),
             "work_history": sum(d.metadata.get("section") == "work_history" for d in docs),
+            "projects": sum(d.metadata.get("section") == "projects" for d in docs),
             "decision": decision,
         },
     }
@@ -269,8 +271,8 @@ def generate(state: AgentState, ctx: AgentContext) -> dict:
     # Una corrección puede pedir cualquier parte de la experiencia, y sin experiencia recuperada el
     # modelo no tendría de dónde sacarla: el contexto es su única fuente
     all_work = []
-    if corrections or not has_work_history(retrieved):
-        all_work = [d for d in documents if d.metadata["section"] == "work_history"]
+    if corrections or not has_experience(retrieved):
+        all_work = [d for d in documents if d.metadata["section"] in EXPERIENCE_SECTIONS]
     context = format_docs(retrieved + all_work + always_included)
 
     # Las correcciones van en el contexto: así las aceptan también el modelo de decisión y el juez
@@ -332,6 +334,7 @@ def generate(state: AgentState, ctx: AgentContext) -> dict:
             "output_tokens": metrics.output_tokens,
             "roles": len(draft.work_history),
             "max_responsibilities": max((len(w.responsibilities) for w in draft.work_history), default=0),
+            "projects": len(draft.projects or []),
         },
     }
 

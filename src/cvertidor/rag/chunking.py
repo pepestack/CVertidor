@@ -65,7 +65,31 @@ def create_cv_documents(parsed_cv: StandardCV, candidate_id: str | None = None) 
                 )
             )
 
-    # 2. Chunk de Educacion
+    # 2. Proyectos: un chunk por logro, cada uno con el encabezado del proyecto (como los cargos)
+    for project in parsed_cv.projects or []:
+        organization = f" - {project.organization}" if project.organization else ""
+        project_header = (
+            f"Candidato: {candidate_name}\n"
+            f"Proyecto: {project.name}{organization}\n"
+            f"Duración: {project.duration or 'N/A'}"
+        )
+        base_metadata = {
+            "candidate_id": candidate_id,
+            "section": "projects",
+            "name": project.name,
+            "organization": project.organization,
+            "duration": project.duration,
+        }
+        highlights = [h.strip() for h in project.highlights if h.strip()]
+        if not highlights:
+            documents.append(Document(page_content=project_header, metadata={**base_metadata, "sub_chunk_index": 0}))
+        for i, highlight in enumerate(highlights):
+            documents.append(Document(
+                page_content=f"{project_header}\nLogros:\n- {highlight}",
+                metadata={**base_metadata, "sub_chunk_index": i},
+            ))
+
+    # 3. Chunk de Educacion
     for edu in parsed_cv.education:
         content = (
             f"Candidato: {candidate_name}\n"
@@ -84,7 +108,7 @@ def create_cv_documents(parsed_cv: StandardCV, candidate_id: str | None = None) 
             )
         )
 
-    # 3. Chunk de Habilidades
+    # 4. Chunk de Habilidades
     if parsed_cv.technical_skills:
         documents.append(
             Document(
@@ -99,7 +123,7 @@ def create_cv_documents(parsed_cv: StandardCV, candidate_id: str | None = None) 
             )
         )
 
-    # 4. Certificaciones
+    # 5. Certificaciones
     if parsed_cv.certifications:
         certs = "; ".join(
             f"{c.name} ({c.issuing_organization or 'N/A'}) {c.issue_date or ''}".strip()
@@ -119,7 +143,7 @@ def create_cv_documents(parsed_cv: StandardCV, candidate_id: str | None = None) 
             )
         )
 
-    # 5. Idiomas
+    # 6. Idiomas
     if parsed_cv.languages:
         langs = ", ".join(parsed_cv.languages)
         documents.append(
@@ -135,7 +159,7 @@ def create_cv_documents(parsed_cv: StandardCV, candidate_id: str | None = None) 
             )
         )
 
-    # 6. Intereses
+    # 7. Intereses
     if parsed_cv.interests:
         interests_list = "\n- ".join(parsed_cv.interests)
         documents.append(

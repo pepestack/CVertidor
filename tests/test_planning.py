@@ -80,3 +80,21 @@ def test_requisitos_tolerantes_a_formatos_del_modelo():
     assert job.title is None
     assert job.must_have == ["Python"]
     assert job.language == "en"
+
+
+def test_proyectos_cuentan_para_la_cobertura_y_el_orden(sample_cv):
+    from cvertidor.schemas.cv import Project
+
+    job = JobRequirements(title="Data Engineer", must_have=["Python", "SQL", "DBT", "Aplicación web"])
+    assert build_plan(sample_cv, job, OFERTA_ES).skill_coverage == 0.75
+
+    sample_cv.projects = [Project(name="Tesis", highlights=["Aplicación web de reservas en Flask"])]
+    plan = build_plan(sample_cv, job, OFERTA_ES)
+    assert plan.skill_coverage == 1.0
+    assert plan.section_priority[:2] == ["work_history", "projects"]
+    assert "proyectos" in plan.instructions
+
+    # Más proyectos que cargos (CV de estudiante): los proyectos van primero
+    sample_cv.work_history = sample_cv.work_history[:1]
+    sample_cv.projects *= 2
+    assert build_plan(sample_cv, job, OFERTA_ES).section_priority[0] == "projects"

@@ -36,6 +36,17 @@ def cv_to_markdown(cv: StandardCV, lang: str = "es") -> str:
                 md.append(f"- {resp}")
             md.append("")
 
+    # Proyectos
+    if cv.projects:
+        md.append(f"## {t['projects']}\n")
+        for project in cv.projects:
+            organization = f" - {project.organization}" if project.organization else ""
+            duration_str = f" ({project.duration})" if project.duration else ""
+            md.append(f"### {project.name}{organization}{duration_str}")
+            for highlight in project.highlights:
+                md.append(f"- {highlight}")
+            md.append("")
+
     # Educación
     if cv.education:
         md.append(f"## {t['education']}\n")

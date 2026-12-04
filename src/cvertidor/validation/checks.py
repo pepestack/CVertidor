@@ -101,6 +101,19 @@ def run_checks(
         if not confirmed and len(work.responsibilities) > MAX_RESPONSIBILITIES:
             issues.append(f"'{work.company}' tiene {len(work.responsibilities)} responsabilidades; el máximo es {MAX_RESPONSIBILITIES}.")
 
+    project_names = {_key(p.name) for p in source.projects or []} | {confirmed_key}
+    project_durations = [p.duration or "" for p in source.projects or []]
+    for project in draft.projects or []:
+        if not _matches(project.name, project_names):
+            issues.append(f"El proyecto '{project.name}' no está en el CV original.")
+            continue
+        years = set(YEAR_RE.findall(project.duration or ""))
+        if years and not any(years <= set(YEAR_RE.findall(d)) | confirmed_years for d in project_durations):
+            issues.append(f"Las fechas del proyecto '{project.name}' ({project.duration}) no coinciden con el CV original.")
+        if not confirmed and len(project.highlights) > MAX_RESPONSIBILITIES:
+            issues.append(f"El proyecto '{project.name}' tiene {len(project.highlights)} logros; "
+                          f"el máximo es {MAX_RESPONSIBILITIES}.")
+
     institutions = {_key(e.institution) for e in source.education} | {confirmed_key}
     for edu in draft.education:
         if not _matches(edu.institution, institutions):
@@ -119,6 +132,7 @@ def run_checks(
             issues.append(f"La habilidad '{skill}' no está en el CV original.")
 
     prose = [draft.professional_summary or ""] + [r for w in draft.work_history for r in w.responsibilities]
+    prose += [h for p in draft.projects or [] for h in p.highlights]
     for number in sorted(_numbers(" ".join(prose)) - source_numbers):
         issues.append(f"La cifra '{number}' no está en el CV original.")
 
