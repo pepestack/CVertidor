@@ -61,6 +61,9 @@ class AgentState(TypedDict, total=False):
     draft_repeated: bool
     # El modelo falló en un reintento: se conserva el borrador anterior y decide una persona
     generation_failed: bool
+    # Texto que el código copió del CV original sin traducir (experiencia omitida por el modelo):
+    # el chequeo de idioma no lo cuenta, porque no lo escribió el modelo
+    restored_text: list[str]
     context: str
     draft_cv: StandardCV
     verdict: Verdict

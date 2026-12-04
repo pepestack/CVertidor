@@ -24,6 +24,7 @@ LOW_COVERAGE_PRIORITY = ["technical_skills", "certifications", "education", "wor
 
 SECTION_NAMES = {
     "work_history": "experiencia laboral",
+    "projects": "proyectos",
     "technical_skills": "habilidades técnicas",
     "certifications": "certificaciones",
     "education": "educación",
@@ -51,6 +52,8 @@ def cv_haystack(cv: StandardCV) -> str:
     parts += [c.name for c in cv.certifications or []]
     for work in cv.work_history:
         parts += [work.role, *work.responsibilities]
+    for project in cv.projects or []:
+        parts += [project.name, *project.highlights]
     parts += [e.degree for e in cv.education]
     parts += cv.languages or []
     return normalize(" ".join(parts))
@@ -86,6 +89,13 @@ def build_plan(
     coverage = len(matched) / len(job.must_have) if job.must_have else None
     low_coverage = coverage is not None and coverage < LOW_COVERAGE
     priority = list(LOW_COVERAGE_PRIORITY if low_coverage else DEFAULT_PRIORITY)
+    # Los proyectos van junto a la experiencia: después de ella, o antes si la cobertura es baja o
+    # si son más que los cargos (CV de estudiante: sus proyectos demuestran más que sus cargos)
+    projects = cv.projects or []
+    if len(projects) > len(cv.work_history):
+        priority.insert(0, "projects")
+    elif projects:
+        priority.insert(priority.index("work_history") + (0 if low_coverage else 1), "projects")
 
     # Las consultas se envían al modelo de embeddings
     queries = [scrub_pii(job_text)]

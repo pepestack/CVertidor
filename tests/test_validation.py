@@ -7,6 +7,32 @@ from cvertidor.schemas.cv import Certification, WorkExperience
 from cvertidor.validation.checks import run_checks, status_from_scores
 
 
+def test_varios_cargos_en_una_misma_institucion(sample_cv):
+    from cvertidor.pipeline import restore_roles
+
+    inst = "Instituto Profesional Cordillera Austral"
+    original = sample_cv.model_copy(update={"work_history": [
+        WorkExperience(company=inst, role="Sistema de reservas", duration="Agosto 2026 – Presente", responsibilities=["Flask"]),
+        WorkExperience(company=inst, role="Inventario en Java", duration="Marzo 2026 – Julio 2026", responsibilities=["Swing"]),
+        WorkExperience(company=inst, role="Dashboard de ventas", duration="Septiembre 2025 – Diciembre 2025",
+                       responsibilities=["Power BI"]),
+    ]}, deep=True)
+
+    # Antes, el cargo y las fechas se emparejaban solo por empresa: ganaba siempre el último cargo
+    draft = original.model_copy(update={"work_history": [
+        WorkExperience(company=inst, role="Reservation system", duration="Agosto 2026 – Presente", responsibilities=["Flask"]),
+        WorkExperience(company=inst, role="Dashboard de ventas", duration="Septiembre 2025 – Diciembre 2025",
+                       responsibilities=["Power BI"]),
+    ]}, deep=True)
+    restore_roles(draft, original)
+    assert [w.role for w in draft.work_history] == ["Sistema de reservas", "Dashboard de ventas"]
+    assert run_checks(draft, original, "es") == []
+
+    # Fechas que no son de ningún cargo de esa institución siguen rechazándose
+    draft.work_history[0].duration = "2024 – 2026"
+    assert any("Las fechas" in issue for issue in run_checks(draft, original, "es"))
+
+
 def test_chequeos_detectan_datos_fuera_del_cv_original(sample_cv):
     fiel = sample_cv.model_copy(deep=True)
     assert run_checks(fiel, sample_cv, "es") == []
@@ -40,6 +66,14 @@ def test_traduccion_de_habilidades_y_cifras_equivalentes(sample_cv):
     assert run_checks(draft, source, "en", translate=True) == []
     assert any("Advanced Excel" in i for i in run_checks(draft, source, "en", translate=False))
     assert any("idioma de salida" in i for i in run_checks(draft, source, "es"))
+
+    # Experiencia que el modelo omitió y el código copió del original sin traducir: no cuenta para el idioma
+    copied = ["Responsable del diseño y la operación de los procesos de datos del área de finanzas de la empresa.",
+              "Coordinación con los equipos de negocio para la definición de los indicadores de la gerencia."]
+    draft.work_history[0].responsibilities = list(copied)
+    source.work_history[0].responsibilities += copied
+    assert any("idioma de salida" in i for i in run_checks(draft, source, "en", translate=True))
+    assert run_checks(draft, source, "en", translate=True, restored=copied) == []
 
 
 @pytest.mark.parametrize(
@@ -99,3 +133,49 @@ def test_cliente_de_decisiones(make_settings, monkeypatch):
         evaluate_draft("c", [], "cv", gemini, transport=_transport((200, {"answers": {"inventa_datos": {"type": "score"}}})))
     with pytest.raises(DecisionError, match="GOOGLE_API_KEY"):
         evaluate_draft("c", [], "cv", make_settings(google_api_key=None))
+
+
+def test_seccion_de_proyectos(sample_cv):
+    from cvertidor.pipeline import restore_roles
+    from cvertidor.rag.chunking import create_cv_documents
+    from cvertidor.rag.retrieval import format_docs
+    from cvertidor.render import cv_to_html, cv_to_markdown
+    from cvertidor.schemas.cv import Project
+
+    original = sample_cv.model_copy(update={"projects": [
+        Project(name="Sistema de reservas", organization="Instituto Austral", duration="Agosto 2026 – Presente",
+                highlights=["Backend en Flask", "Despliegue en Render"]),
+    ]}, deep=True)
+
+    docs = [d for d in create_cv_documents(original) if d.metadata["section"] == "projects"]
+    assert [d.metadata["sub_chunk_index"] for d in docs] == [0, 1]
+    assert format_docs(docs) == ("--- Chunk (projects) ---\nProyecto: Sistema de reservas - Instituto Austral\n"
+                                 "Duración: Agosto 2026 – Presente\nLogros:\n- Backend en Flask\n- Despliegue en Render")
+
+    # El nombre traducido vuelve al original; el proyecto pasa los chequeos y se muestra en su sección
+    draft = original.model_copy(deep=True)
+    draft.projects[0].name = "Reservation system"
+    restore_roles(draft, original)
+    assert draft.projects[0].name == "Sistema de reservas"
+    assert run_checks(draft, original, "es") == []
+    assert "## Proyectos\n\n### Sistema de reservas - Instituto Austral (Agosto 2026 – Presente)" in cv_to_markdown(draft)
+    assert "<h2>Projects</h2>" in cv_to_html(draft, lang="en")
+
+    # Dos proyectos del mismo año: con los meses traducidos, las fechas siguen identificando a cada uno.
+    # Una certificación traducida se identifica por emisor y fecha
+    two = original.model_copy(deep=True)
+    two.projects.append(Project(name="Inventario en Java", duration="Marzo 2026 – Julio 2026", highlights=["Swing"]))
+    translated = two.model_copy(deep=True)
+    translated.projects[0].name, translated.projects[0].duration = "Booking system", "August 2026 - Present"
+    translated.projects[1].name, translated.projects[1].duration = "Java inventory", "March 2026 - July 2026"
+    translated.certifications[0].name = "Professional Data Engineer (Google Cloud)"
+    restore_roles(translated, two)
+    assert [p.name for p in translated.projects] == ["Sistema de reservas", "Inventario en Java"]
+    assert translated.certifications[0].name == two.certifications[0].name
+
+    draft.projects.append(Project(name="App de delivery", duration="2023", highlights=[f"Tarea {x}" for x in "abcde"]))
+    draft.projects[0].duration = "2021"
+    draft.projects[0].highlights = [f"Tarea {x}" for x in "abcde"]
+    issues = " | ".join(run_checks(draft, original, "es"))
+    for expected in ("'App de delivery' no está", "Las fechas del proyecto", "máximo es 4"):
+        assert expected in issues

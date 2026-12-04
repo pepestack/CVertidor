@@ -24,7 +24,7 @@ APPROVE_BELOW = {"inventa_datos": 0.15, "omite_requisitos": 0.4}
 REJECT_ABOVE = {"inventa_datos": 0.65, "omite_requisitos": 0.65}
 
 _NUMBER_RE = re.compile(r"\d[\d.,]*\d%?|\d%")
-_YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")
+YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")
 
 
 def _key(text: str) -> str:
@@ -69,10 +69,12 @@ def run_checks(
     output_language: str,
     translate: bool = False,
     confirmed: list[str] | None = None,
+    restored: list[str] | None = None,
 ) -> list[str]:
     """Problemas objetivos del CV generado respecto del CV original; vacío si no hay.
     `confirmed`: correcciones de una persona. Su texto cuenta como fuente, y también manda
-    sobre las reglas de forma (extensión e idioma), porque pudo pedirlas expresamente"""
+    sobre las reglas de forma (extensión e idioma), porque pudo pedirlas expresamente.
+    `restored`: texto que el código copió del CV original sin traducir; no cuenta para el idioma"""
     issues = []
     confirmed = confirmed or []
     confirmed_text = " ".join(confirmed)
@@ -80,20 +82,39 @@ def run_checks(
     source_text = normalize(f"{source_json} {confirmed_text}")
     source_words = set(re.findall(r"[a-z0-9+#]+", source_text))
     source_numbers = _numbers(f"{source_json} {confirmed_text}")
-    confirmed_years = set(_YEAR_RE.findall(confirmed_text))
+    confirmed_years = set(YEAR_RE.findall(confirmed_text))
     confirmed_key = _key(confirmed_text)
 
     companies = {_key(w.company) for w in source.work_history} | {confirmed_key}
-    durations = {_key(w.company): w.duration or "" for w in source.work_history}
+    # Una empresa puede tener varios cargos (proyectos de una institución, ascensos): las fechas
+    # deben calzar con las de alguno de ellos, no con las del último
+    durations: dict[str, list[str]] = {}
+    for w in source.work_history:
+        durations.setdefault(_key(w.company), []).append(w.duration or "")
     for work in draft.work_history:
         if not _matches(work.company, companies):
             issues.append(f"La empresa '{work.company}' no está en el CV original.")
             continue
-        original = next((d for c, d in durations.items() if c == _key(work.company)), None)
-        if original is not None and not set(_YEAR_RE.findall(work.duration or "")) <= set(_YEAR_RE.findall(original)) | confirmed_years:
-            issues.append(f"Las fechas de '{work.company}' ({work.duration}) no coinciden con el CV original ({original}).")
+        originals = durations.get(_key(work.company))
+        years = set(YEAR_RE.findall(work.duration or ""))
+        if originals and not any(years <= set(YEAR_RE.findall(o)) | confirmed_years for o in originals):
+            issues.append(f"Las fechas de '{work.company}' ({work.duration}) no coinciden con el CV original "
+                          f"({' / '.join(originals)}).")
         if not confirmed and len(work.responsibilities) > MAX_RESPONSIBILITIES:
             issues.append(f"'{work.company}' tiene {len(work.responsibilities)} responsabilidades; el máximo es {MAX_RESPONSIBILITIES}.")
+
+    project_names = {_key(p.name) for p in source.projects or []} | {confirmed_key}
+    project_durations = [p.duration or "" for p in source.projects or []]
+    for project in draft.projects or []:
+        if not _matches(project.name, project_names):
+            issues.append(f"El proyecto '{project.name}' no está en el CV original.")
+            continue
+        years = set(YEAR_RE.findall(project.duration or ""))
+        if years and not any(years <= set(YEAR_RE.findall(d)) | confirmed_years for d in project_durations):
+            issues.append(f"Las fechas del proyecto '{project.name}' ({project.duration}) no coinciden con el CV original.")
+        if not confirmed and len(project.highlights) > MAX_RESPONSIBILITIES:
+            issues.append(f"El proyecto '{project.name}' tiene {len(project.highlights)} logros; "
+                          f"el máximo es {MAX_RESPONSIBILITIES}.")
 
     institutions = {_key(e.institution) for e in source.education} | {confirmed_key}
     for edu in draft.education:
@@ -113,13 +134,15 @@ def run_checks(
             issues.append(f"La habilidad '{skill}' no está en el CV original.")
 
     prose = [draft.professional_summary or ""] + [r for w in draft.work_history for r in w.responsibilities]
+    prose += [h for p in draft.projects or [] for h in p.highlights]
     for number in sorted(_numbers(" ".join(prose)) - source_numbers):
         issues.append(f"La cifra '{number}' no está en el CV original.")
 
     if any(contains_placeholder(s) or HIDDEN_DATA in s for s in _strings(draft)):
         issues.append("El CV generado contiene marcadores de datos personales sin resolver.")
 
-    language = detect_language(" ".join(prose))
+    restored_set = set(restored or [])
+    language = detect_language(" ".join(p for p in prose if p not in restored_set))
     if not confirmed and language and language != output_language:
         issues.append(f"El CV está escrito en '{language}', pero el idioma de salida es '{output_language}'.")
     return issues

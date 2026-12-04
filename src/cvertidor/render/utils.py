@@ -8,12 +8,12 @@ from html import escape as html_escape
 LABELS = {
     "es": {
         "phone": "Teléfono", "location": "Ubicación", "summary": "Perfil Profesional",
-        "work": "Experiencia Laboral", "education": "Educación", "skills": "Habilidades Técnicas",
+        "work": "Experiencia Laboral", "projects": "Proyectos", "education": "Educación", "skills": "Habilidades Técnicas",
         "certifications": "Certificaciones", "languages": "Idiomas", "interests": "Intereses",
     },
     "en": {
         "phone": "Phone", "location": "Location", "summary": "Professional Summary",
-        "work": "Work Experience", "education": "Education", "skills": "Technical Skills",
+        "work": "Work Experience", "projects": "Projects", "education": "Education", "skills": "Technical Skills",
         "certifications": "Certifications", "languages": "Languages", "interests": "Interests",
     },
 }

@@ -114,6 +114,24 @@ def cv_to_html(cv: StandardCV, lang: str = "es") -> str:
                 html.append("</ul>")
             html.append("</div>")
 
+    # Proyectos
+    if cv.projects:
+        html.append(f"<h2>{t['projects']}</h2>")
+        for project in cv.projects:
+            html.append('<div class="entry">')
+            html.append(
+                f'<div class="entry-header"><span>{esc(project.name)}</span>'
+                f"<span>{esc(project.duration)}</span></div>"
+            )
+            if project.organization:
+                html.append(f'<div class="entry-sub">{esc(project.organization)}</div>')
+            if project.highlights:
+                html.append("<ul>")
+                for highlight in project.highlights:
+                    html.append(f"  <li>{esc(highlight)}</li>")
+                html.append("</ul>")
+            html.append("</div>")
+
     # Educación
     if cv.education:
         html.append(f"<h2>{t['education']}</h2>")

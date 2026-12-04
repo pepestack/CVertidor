@@ -99,6 +99,7 @@ def consistency_view(cv) -> dict[str, Any]:
         "technical_skills": list(cv.technical_skills or []),
         "work_history": [{"company": w.company, "role": w.role, "responsibilities": list(w.responsibilities)}
                          for w in cv.work_history],
+        "projects": [{"name": p.name, "highlights": list(p.highlights)} for p in cv.projects or []],
     }
 
 

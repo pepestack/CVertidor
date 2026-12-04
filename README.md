@@ -143,12 +143,15 @@ En conversaciones largas se envían unos 2.000 tokens de historial; lo anterior 
 
 El nodo `plan` es determinista: no usa un modelo y se puede probar sin red. Decide el idioma de salida, el orden de las secciones y las consultas de recuperación.
 
+Los proyectos académicos, personales o de código abierto son una sección propia (`projects`), separada de la experiencia laboral, que incluye empleos, prácticas, trabajo freelance y voluntariado. Los CV extraídos antes de esta sección se vuelven a extraer automáticamente.
+
 | Condición | Decisión del agente | Evidencia |
 |---|---|---|
 | El CV y la oferta ya se procesaron | No llama a los modelos de extracción | [Escenario 2](./docs/evidencia/escenarios.md) |
 | Oferta en otro idioma, o preferencia confirmada | Traduce el CV y los títulos de sección | [Escenario 3](./docs/evidencia/escenarios.md) |
 | Menos del 50 % de los requisitos obligatorios en el CV | Pone habilidades y formación antes que la experiencia | [Escenario 4](./docs/evidencia/escenarios.md) |
-| Menos de 2 fragmentos de experiencia relevantes | Reintenta con otra consulta y un umbral 0,05 menor | [Escenario 4](./docs/evidencia/escenarios.md) |
+| CV con más proyectos que cargos (estudiante) | Pone los proyectos antes que la experiencia laboral | Pruebas de `tests/test_planning.py` |
+| Menos de 2 fragmentos de experiencia o proyectos relevantes | Reintenta con otra consulta y un umbral 0,05 menor | [Escenario 4](./docs/evidencia/escenarios.md) |
 | El modelo omite toda la experiencia | Restaura empresa, cargo y fechas por código, y avisa | [Escenario 4](./docs/evidencia/escenarios.md) |
 | El modelo omite la educación o los idiomas | Los copia del CV original por código, y avisa | [Escenario 8](./docs/evidencia/escenarios.md) |
 | Datos fuera del CV original | Rechaza y edita el borrador rechazado, hasta 3 intentos | [Escenario 8](./docs/evidencia/escenarios.md) |
@@ -176,7 +179,7 @@ Lo que escribe una persona en una corrección cuenta como dato confirmado para e
 | Embeddings | `gemini-embedding-2` (768 dimensiones) | `all-MiniLM-L6-v2` local |
 | Decisión | `gemini-decision-1` (Decisions API de Gemini) | Juez |
 
-Cada rol se puede cambiar en `.env` con el formato `proveedor:modelo`, sin tocar el código. [`.env.example`](./.env.example) incluye un perfil con modelos gratuitos de OpenRouter. Pruebe cualquier cambio con `uv run cvertidor check-models`.
+Cada rol se puede cambiar en `.env` con el formato `proveedor:modelo` (proveedores `google`, `openrouter` y `kostra`), sin tocar el código. [`.env.example`](./.env.example) incluye un perfil con modelos gratuitos de OpenRouter y uno de pago con DeepSeek V4.1 Flash en [Kostra](https://ai.kostra.cloud/docs) (API compatible con OpenAI). El modelo de decisión y los embeddings siguen en Gemini. Pruebe cualquier cambio con `uv run cvertidor check-models`.
 
 ## Uso
 
@@ -338,4 +341,5 @@ Con `LANGFUSE_PUBLIC_KEY` y `LANGFUSE_SECRET_KEY` en `.env`, cada invocación es
 - Los PDF escaneados no se leen: no hay OCR.
 - Los límites de uso (`MODEL_RPM`, cupo diario) son del proceso: no conocen otras ejecuciones simultáneas ni el uso ya consumido en el día.
 - Los benchmarks de evidencia usan un solo CV ficticio y pocas repeticiones.
+- Kostra no publica límites de uso numéricos ni su política de retención de prompts, y no confirma qué modelos aceptan herramientas o salida JSON: compruébelo con `check-models`.
 

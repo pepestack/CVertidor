@@ -29,6 +29,9 @@ from cvertidor.schemas.job import JobRequirements
 STORE_VECTOR_DIMS = 768
 SEMANTIC_FIELD = "text"
 MAX_INDEXED_CHARS = 4000
+# Versión del esquema del CV estructurado: un perfil guardado con otra versión se vuelve a
+# extraer (la 2 agregó los proyectos, que antes quedaban como experiencia laboral)
+PROFILE_VERSION = 2
 
 
 def text_hash(text: str) -> str:
@@ -58,13 +61,15 @@ def load_profile(store: BaseStore, cv_hash: str) -> tuple[str, StandardCV] | Non
     # El mismo candidato pudo subir después otra versión de su CV
     if profile is None or profile.value["cv_hash"] != cv_hash:
         return None
+    if profile.value.get("version", 1) != PROFILE_VERSION:
+        return None
     return candidate_id, StandardCV.model_validate(profile.value["parsed_cv"])
 
 
 def save_profile(store: BaseStore, candidate_id: str, cv_hash: str, parsed_cv: StandardCV) -> None:
     store.put(("cvs",), cv_hash, {"candidate_id": candidate_id}, index=False)
     store.put(("candidates", candidate_id), "profile",
-              {"cv_hash": cv_hash, "parsed_cv": parsed_cv.model_dump(), "updated_at": _now()}, index=False)
+              {"cv_hash": cv_hash, "version": PROFILE_VERSION, "parsed_cv": parsed_cv.model_dump(), "updated_at": _now()}, index=False)
 
 
 def load_job(store: BaseStore, job_hash: str) -> JobRequirements | None:

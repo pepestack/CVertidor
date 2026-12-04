@@ -48,6 +48,22 @@ class WorkExperience(BaseModel):
     def _responsibilities(cls, value: Any) -> Any:
         return _lenient_list(value) or []
 
+class Project(BaseModel):
+    name: str = Field(description="Nombre o título del proyecto.")
+    organization: Optional[str] = Field(None, description="Institución, curso u organización donde se hizo, si se indica.")
+    duration: Optional[str] = Field(None, description="Período del proyecto, si aparece.")
+    highlights: List[str] = Field(default_factory=list, description="Qué se hizo, con qué tecnologías y sus resultados.")
+
+    @field_validator("organization", "duration", mode="before")
+    @classmethod
+    def _optional_text(cls, value: Any) -> Any:
+        return _empty_to_none(value)
+
+    @field_validator("highlights", mode="before")
+    @classmethod
+    def _highlights(cls, value: Any) -> Any:
+        return _lenient_list(value) or []
+
 class Education(BaseModel):
     institution: str = Field(description="Universidad u otra Institución educativa.")
     degree: str = Field(description="Título, grado, carrera o programa académico.")
@@ -73,7 +89,11 @@ class StandardCV(BaseModel):
 
     # Experiencia y educación
     education: List[Education] = Field(default_factory=list, description="Formación académica del candidato.")
-    work_history: List[WorkExperience] = Field(default_factory=list, description="Experiencia laboral y profesional.")
+    work_history: List[WorkExperience] = Field(default_factory=list, description="Experiencia laboral y profesional: empleos, prácticas, trabajo freelance y voluntariado.")
+    projects: Optional[List[Project]] = Field(
+        default=None,
+        description="Proyectos académicos, personales o de código abierto que no son un empleo ni una práctica."
+    )
 
     # Secciones opcionales
     technical_skills: Optional[List[str]] = Field(
@@ -98,7 +118,7 @@ class StandardCV(BaseModel):
     def _optional_text(cls, value: Any) -> Any:
         return _empty_to_none(value)
 
-    @field_validator("technical_skills", "certifications", "languages", "interests", mode="before")
+    @field_validator("technical_skills", "projects", "certifications", "languages", "interests", mode="before")
     @classmethod
     def _optional_lists(cls, value: Any) -> Any:
         return _lenient_list(value)

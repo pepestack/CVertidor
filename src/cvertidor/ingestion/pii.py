@@ -13,7 +13,13 @@ PATTERNS: list[tuple[str, re.Pattern]] = [
     ("EMAIL", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")),
     ("URL", re.compile(
         r"(?:https?://|www\.)\S+"
-        r"|\b(?:[a-z0-9-]+\.)*(?:linkedin\.com|github\.com|gitlab\.com|behance\.net)/\S*",
+        # Perfiles en sitios conocidos: linkedin.com/in/ana-perez
+        r"|\b(?:[a-z0-9-]+\.)*(?:linkedin\.com|github\.com|gitlab\.com|behance\.net|dribbble\.com|medium\.com"
+        r"|linktr\.ee|about\.me)/\S*"
+        # Sitios personales en servicios de alojamiento, sin esquema: ana-perez.github.io. No se
+        # enmascara todo dominio suelto, porque también lo son tecnologías y emisores (Scrum.org)
+        r"|\b(?:[a-z0-9-]+\.)+(?:github\.io|gitlab\.io|vercel\.app|netlify\.app|pages\.dev|web\.app"
+        r"|firebaseapp\.com|herokuapp\.com|wordpress\.com|wixsite\.com|carrd\.co)\b(?:/\S*)?",
         re.IGNORECASE,
     )),
     # RUT chileno: 12.345.678-9, 12345678-K

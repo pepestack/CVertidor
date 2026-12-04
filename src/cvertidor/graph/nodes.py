@@ -7,7 +7,7 @@ from langchain_core.documents import Document
 from langgraph.config import get_store
 from langgraph.types import interrupt
 
-from cvertidor.graph.edges import MAX_RETRIEVAL_ATTEMPTS, has_work_history, over_budget, tokens_used
+from cvertidor.graph.edges import EXPERIENCE_SECTIONS, MAX_RETRIEVAL_ATTEMPTS, has_experience, over_budget, tokens_used
 from cvertidor.graph.planning import LANGUAGE_NAMES, build_plan
 from cvertidor.graph.state import AgentContext, AgentState
 from cvertidor.ingestion.pii import scrub_pii
@@ -28,6 +28,7 @@ from cvertidor.pipeline import (
     restore_work_history,
     save_outputs,
     step_metrics,
+    trim_bullets,
 )
 from cvertidor.prompts.job_analysis import JOB_ANALYSIS_PROMPT
 from cvertidor.prompts.judge import JUDGE_PROMPT
@@ -102,6 +103,7 @@ def ingest_cv(state: AgentState, ctx: AgentContext) -> dict:
             "contact_discarded": len(removed),
             "roles": len(parsed_cv.work_history),
             "responsibilities": sum(len(w.responsibilities) for w in parsed_cv.work_history),
+            "projects": len(parsed_cv.projects or []),
         },
     }
 
@@ -234,11 +236,11 @@ def retrieve(state: AgentState, ctx: AgentContext) -> dict:
             docs.append(doc)
 
     attempts = attempt + 1
-    enough = has_work_history(docs)
+    enough = has_experience(docs)
     warnings = []
     if not enough and attempts >= MAX_RETRIEVAL_ATTEMPTS:
         decision = "generar_sin_experiencia"
-        warnings.append("Ninguna experiencia laboral superó el filtro de similitud, ni con consultas más amplias.")
+        warnings.append("Ninguna experiencia laboral ni proyecto superó el filtro de similitud, ni con consultas más amplias.")
     else:
         decision = "suficiente" if enough else "reintentar"
 
@@ -254,24 +256,36 @@ def retrieve(state: AgentState, ctx: AgentContext) -> dict:
             "found": len(found),
             "total": len(docs),
             "work_history": sum(d.metadata.get("section") == "work_history" for d in docs),
+            "projects": sum(d.metadata.get("section") == "projects" for d in docs),
             "decision": decision,
         },
     }
+
+
+def context_documents(documents: list[Document], retrieved: list[Document], parsed_cv: StandardCV,
+                      corrections: list[str]) -> list[Document]:
+    """Fragmentos que forman el contexto de la generación: los recuperados para la oferta, las
+    secciones que siempre van y, según el caso, toda la experiencia"""
+    always_included = [d for d in documents if d.metadata["section"] in ALWAYS_INCLUDED_SECTIONS]
+    extra = []
+    # Una corrección puede pedir cualquier parte de la experiencia, y sin experiencia recuperada el
+    # modelo no tendría de dónde sacarla: el contexto es su única fuente
+    if corrections or not has_experience(retrieved):
+        extra = [d for d in documents if d.metadata["section"] in EXPERIENCE_SECTIONS]
+    # CV de estudiante (más proyectos que cargos, el mismo criterio del plan): sus proyectos y
+    # habilidades son lo que demuestra, pero con fragmentos cortos pocos pasan el umbral de similitud
+    elif len(parsed_cv.projects or []) > len(parsed_cv.work_history):
+        extra = [d for d in documents if d.metadata["section"] in ("projects", "technical_skills")]
+    return retrieved + extra + always_included
 
 
 def generate(state: AgentState, ctx: AgentContext) -> dict:
     start = time.perf_counter()
     masked_cv = mask_cv(state["parsed_cv"])[0]
     documents = create_cv_documents(masked_cv, state["candidate_id"])
-    always_included = [d for d in documents if d.metadata["section"] in ALWAYS_INCLUDED_SECTIONS]
     retrieved = state.get("retrieved_docs", [])
     corrections = state.get("human_corrections", [])
-    # Una corrección puede pedir cualquier parte de la experiencia, y sin experiencia recuperada el
-    # modelo no tendría de dónde sacarla: el contexto es su única fuente
-    all_work = []
-    if corrections or not has_work_history(retrieved):
-        all_work = [d for d in documents if d.metadata["section"] == "work_history"]
-    context = format_docs(retrieved + all_work + always_included)
+    context = format_docs(context_documents(documents, retrieved, state["parsed_cv"], corrections))
 
     # Las correcciones van en el contexto: así las aceptan también el modelo de decisión y el juez
     if corrections:
@@ -299,10 +313,16 @@ def generate(state: AgentState, ctx: AgentContext) -> dict:
     metrics =step_metrics("generate" if attempts == 1 else f"generate{attempts}", start, raw)
     warnings = []
     untranslated = " (sin traducir)" if state["plan"].translate else ""
+    # Algunos modelos ignoran el límite de viñetas; una persona sí puede pedir más
+    trimmed = 0 if corrections else trim_bullets(draft)
+    if trimmed:
+        warnings.append(f"El modelo superó el máximo de viñetas por cargo o proyecto: se quitaron {trimmed}.")
     # Lo que una persona pidió quitar no vuelve; lo que el modelo perdió al corregir, sí
+    written = set(_prose(draft))
     restored_roles = 0
     if not removal_requested("work_history", corrections):
         restored_roles = restore_work_history(draft, state["parsed_cv"], retrieved)
+    restored_text = [text for text in _prose(draft) if text not in written]
     if restored_roles:
         warnings.append(f"El modelo omitió la experiencia de {restored_roles} cargo(s): "
                         f"se copió del CV original{untranslated}.")
@@ -318,6 +338,7 @@ def generate(state: AgentState, ctx: AgentContext) -> dict:
         "generation_attempts": attempts,
         "draft_repeated": repeated,
         "generation_failed": False,
+        "restored_text": restored_text,
         "warnings": warnings,
         "metrics": [metrics],
         "audit": {
@@ -326,14 +347,21 @@ def generate(state: AgentState, ctx: AgentContext) -> dict:
             "human_corrections": len(corrections),
             "restored_sections": restored,
             "restored_responsibilities": restored_roles,
+            "trimmed_bullets": trimmed,
             "repeated": repeated,
             "model": metrics.model,
             "input_tokens": metrics.input_tokens,
             "output_tokens": metrics.output_tokens,
             "roles": len(draft.work_history),
             "max_responsibilities": max((len(w.responsibilities) for w in draft.work_history), default=0),
+            "projects": len(draft.projects or []),
         },
     }
+
+
+def _prose(cv: StandardCV) -> list[str]:
+    return [*(r for w in cv.work_history for r in w.responsibilities),
+            *(h for p in cv.projects or [] for h in p.highlights)]
 
 
 def _keep_previous_draft(state: AgentState, verdict: Verdict, attempts: int, start: float, error: Exception) -> dict:
@@ -375,7 +403,7 @@ def validate(state: AgentState, ctx: AgentContext) -> dict:
     plan_result = state["plan"]
     corrections = state.get("human_corrections", [])
     issues = run_checks(state["draft_cv"], state["parsed_cv"], plan_result.output_language, plan_result.translate,
-                        confirmed=corrections)
+                        confirmed=corrections, restored=state.get("restored_text"))
     decision_model = decision_tokens = error_category = None
 
     if issues:

@@ -1,0 +1,112 @@
+CURRÍCULUM VITAE
+DATOS PERSONALES
+
+    Nombre completo: Matías Andrés Fuentes Contreras
+
+    Título profesional: Ingeniero en Informática
+
+    Ubicación: Ñuñoa, Santiago, Chile
+
+    Teléfono: +56 9 8456 1032
+
+    Correo electrónico: matias.fuentes.dev@emailficticio.cl
+
+    LinkedIn: linkedin.com/in/mfuentes-fullstack
+
+    GitHub: github.com/mfuentes-dev
+
+    Portafolio: mfuentes-dev.github.io
+
+RESUMEN PROFESIONAL
+
+Ingeniero en Informática recién titulado, con un año y medio de experiencia desarrollando aplicaciones web de punta a punta. Trabajo en backend con Python (FastAPI) y PostgreSQL, y en frontend con TypeScript, React y Next.js. He construido y consumido APIs REST, desplegado aplicaciones en Google Cloud Platform y escrito pruebas automatizadas con pytest.
+
+Uso herramientas de IA para programar en mi trabajo diario (Claude Code y Cursor), tanto para escribir código como para revisarlo y documentarlo.
+
+EXPERIENCIA LABORAL
+
+1. Desarrollador Full Stack Freelance
+
+Clientes pymes | Remoto
+
+Marzo 2026 – Presente
+
+    Desarrollo de una plataforma de agendamiento para un centro de kinesiología: frontend en Next.js con TypeScript y backend en FastAPI con PostgreSQL.
+
+    Despliegue del backend en Google Cloud Run y de la base de datos en Cloud SQL, con variables de entorno y secretos gestionados por el proveedor.
+
+    Integración con una API REST de pagos y envío de correos de confirmación.
+
+    Uso de Claude Code para generar pruebas, refactorizar módulos y revisar pull requests antes de integrarlos.
+
+    Trabajo con Git y pull requests revisados por el cliente técnico del proyecto.
+
+2. Practicante de Desarrollo Backend
+
+Logística Integral Andina SpA | Quilicura, Santiago
+
+Septiembre 2025 – Febrero 2026
+
+    Desarrollo de endpoints REST en FastAPI para el seguimiento de despachos, consumidos por la aplicación móvil de los conductores.
+
+    Diseño de tablas y migraciones en PostgreSQL con Alembic, y optimización de consultas SQL con índices.
+
+    Escritura de pruebas automatizadas con pytest, que subieron la cobertura del servicio de despachos de 35% a 70%.
+
+    Participación en ceremonias ágiles (daily, planificación y retrospectiva) en un equipo de 6 personas.
+
+    Uso de Cursor y GitHub Copilot para acelerar tareas repetitivas y documentar la API con OpenAPI.
+
+3. Ayudante de la asignatura Bases de Datos
+
+Universidad Técnica del Valle Central | Santiago
+
+Marzo 2024 – Julio 2025
+
+    Corrección de tareas y apoyo a estudiantes en modelamiento entidad-relación y consultas SQL.
+
+PROYECTOS
+
+Memoria de título: Sistema de recomendación de electivos
+
+    Aplicación web completa con React en el frontend, FastAPI en el backend y PostgreSQL, que recomienda electivos según la malla y las notas del estudiante.
+
+    Calificación: 6,8.
+
+Bot de precios de bencina
+
+    Script en Python que consulta una API pública de precios y publica alertas en Telegram. Código en GitHub.
+
+EDUCACIÓN
+
+    Ingeniería en Informática
+
+    Universidad Técnica del Valle Central | Santiago, Chile
+
+    2020 – 2025 (titulado en enero de 2026)
+
+HABILIDADES TÉCNICAS
+
+    Lenguajes: Python, TypeScript, JavaScript, SQL.
+
+    Backend: FastAPI, APIs REST, Alembic, pytest.
+
+    Frontend: React, Next.js, HTML, CSS, Tailwind CSS.
+
+    Bases de datos: PostgreSQL, MySQL.
+
+    Cloud y herramientas: Google Cloud Platform (Cloud Run, Cloud SQL), Docker, Git, GitHub.
+
+    IA para programar: Claude Code, Cursor, GitHub Copilot.
+
+IDIOMAS
+
+    Español: Nativo.
+
+    Inglés: Intermedio (B2) – lectura de documentación y reuniones técnicas.
+
+INTERESES
+
+    Ciclismo urbano y salidas de fin de semana al Cajón del Maipo.
+
+    Asistente frecuente a meetups de desarrollo web en Santiago.

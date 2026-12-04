@@ -8,15 +8,17 @@ from cvertidor.graph.state import AgentState
 
 # Intentos totales de recuperación: el inicial más dos más amplios
 MAX_RETRIEVAL_ATTEMPTS = 3
-# Responsabilidades relevantes mínimas para armar la sección de experiencia
-# (cada responsabilidad es un chunk; con una sola, la sección queda en un único punto)
-MIN_WORK_HISTORY_CHUNKS = 2
+# Responsabilidades o logros de proyectos relevantes mínimos para armar la sección de experiencia
+# (cada uno es un chunk; con uno solo, la sección queda en un único punto)
+MIN_EXPERIENCE_CHUNKS = 2
+EXPERIENCE_SECTIONS = ("work_history", "projects")
 # Intentos totales de generación: el inicial más dos con correcciones
 MAX_GENERATION_ATTEMPTS = 3
 
 
-def has_work_history(docs: list[Document]) -> bool:
-    return sum(d.metadata.get("section") == "work_history" for d in docs) >= MIN_WORK_HISTORY_CHUNKS
+def has_experience(docs: list[Document]) -> bool:
+    """Hay experiencia relevante: cargos o, en un CV de estudiante, proyectos"""
+    return sum(d.metadata.get("section") in EXPERIENCE_SECTIONS for d in docs) >= MIN_EXPERIENCE_CHUNKS
 
 
 def route_entry(state: AgentState) -> Literal["refine_agent", "load_memory"]:
@@ -44,9 +46,9 @@ def route_after_memory(state: AgentState) -> list[str]:
 
 
 def route_after_retrieve(state: AgentState) -> Literal["retrieve", "generate"]:
-    """Sin experiencia laboral relevante se reintenta con una consulta y un umbral más
+    """Sin experiencia relevante (cargos o proyectos) se reintenta con una consulta y un umbral más
     amplios; al agotar los intentos se genera igual (con un aviso)"""
-    if has_work_history(state.get("retrieved_docs", [])):
+    if has_experience(state.get("retrieved_docs", [])):
         return "generate"
     if state.get("retrieval_attempts", 0) >= MAX_RETRIEVAL_ATTEMPTS:
         return "generate"

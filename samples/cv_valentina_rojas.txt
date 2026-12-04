@@ -1,0 +1,122 @@
+CURRÍCULUM VITAE
+DATOS PERSONALES
+
+    Nombre completo: Valentina Ignacia Rojas Muñoz
+
+    RUT: 21.345.678-5
+
+    Título en curso: Técnico de Nivel Superior en Programación (último semestre)
+
+    Ubicación: Maipú, Santiago, Chile
+
+    Teléfono: +56 9 7345 2189
+
+    Correo electrónico: valentina.rojas.dev@emailficticio.cl
+
+    LinkedIn: linkedin.com/in/vrojas-programacion
+
+    GitHub: github.com/vrojas-code
+
+RESUMEN
+
+Estudiante de último semestre de Técnico en Programación, en búsqueda de práctica profesional en un área de Tecnologías de la Información. Tengo base sólida en Python, Java y JavaScript, desarrollo web con HTML y CSS, y bases de datos relacionales con SQL (MySQL). Trabajo con Git y GitHub en todos mis proyectos académicos.
+
+No tengo experiencia laboral formal en el área. Mi experiencia práctica viene de proyectos académicos en equipo y de apoyo voluntario en soporte computacional. Me interesa aprender sobre automatización de procesos y análisis de datos.
+
+PROYECTOS ACADÉMICOS
+
+1. Sistema de reservas de salas (proyecto de título, en curso)
+
+Instituto Profesional Cordillera Austral | Equipo de 4 personas
+
+Agosto 2026 – Presente
+
+    Desarrollo de una aplicación web en Python con Flask y plantillas HTML/CSS para que estudiantes reserven salas de estudio.
+
+    Diseño del modelo de datos en MySQL (usuarios, salas, reservas) y consultas SQL para reportes de uso semanal.
+
+    Control de versiones con Git, ramas por funcionalidad y revisión de cambios entre integrantes del equipo en GitHub.
+
+    Redacción del manual de usuario y de la documentación técnica de instalación.
+
+2. Aplicación de inventario para una bodega (asignatura Programación Orientada a Objetos)
+
+Instituto Profesional Cordillera Austral | Equipo de 3 personas
+
+Marzo 2026 – Julio 2026
+
+    Aplicación de escritorio en Java con interfaz Swing para registrar entradas y salidas de productos.
+
+    Persistencia en MySQL mediante JDBC y validación de datos de entrada.
+
+    Pruebas funcionales manuales con una planilla de casos de prueba.
+
+3. Dashboard de ventas (asignatura Inteligencia de Negocios)
+
+Instituto Profesional Cordillera Austral | Trabajo individual
+
+Septiembre 2025 – Diciembre 2025
+
+    Limpieza de un conjunto de datos de ventas de ejemplo en Excel y carga a Power BI.
+
+    Creación de un tablero con ventas por mes, por categoría y por sucursal.
+
+4. Página web personal
+
+Proyecto propio
+
+2025
+
+    Sitio estático con HTML, CSS y JavaScript publicado en GitHub Pages, con mis proyectos y contacto.
+
+EXPERIENCIA VOLUNTARIA
+
+Apoyo en soporte computacional – Biblioteca Municipal de Maipú (voluntariado)
+
+Enero 2025 – Febrero 2025
+
+    Apoyo a usuarios en el uso de computadores, impresoras y correo electrónico.
+
+    Formateo e instalación de sistemas operativos y programas básicos en los equipos de la sala de computación.
+
+EDUCACIÓN
+
+    Técnico de Nivel Superior en Programación
+
+    Instituto Profesional Cordillera Austral | Santiago, Chile
+
+    2024 – 2026 (último semestre)
+
+    Enseñanza Media Técnico Profesional, especialidad Programación
+
+    Liceo Técnico Los Aromos | Maipú, Chile
+
+    2020 – 2023
+
+CURSOS
+
+    Introducción a Python – curso en línea (2024)
+
+    Git y GitHub desde cero – curso en línea (2025)
+
+HABILIDADES TÉCNICAS
+
+    Lenguajes: Python, Java, JavaScript, SQL.
+
+    Desarrollo web: HTML, CSS, Flask.
+
+    Bases de datos: MySQL.
+
+    Herramientas: Git, GitHub, Power BI (básico), Excel, VS Code.
+
+IDIOMAS
+
+    Español: Nativo.
+
+    Inglés: Básico (lectura técnica).
+
+INTERESES
+
+    Videojuegos de estrategia y participación en una comunidad de desarrollo de videojuegos indie.
+
+    Voleibol en la liga del instituto.

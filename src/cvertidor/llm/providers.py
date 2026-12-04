@@ -1,6 +1,6 @@
 """Fábrica de modelos de chat por rol.
 
-Es el único módulo que conoce a los proveedores (OpenRouter, Google). El resto del
+Es el único módulo que conoce a los proveedores (OpenRouter, Google, Kostra). El resto del
 proyecto usa solo la interfaz común de LangChain (invoke, with_structured_output, bind_tools).
 """
 
@@ -17,7 +17,7 @@ from cvertidor.llm import limits
 from cvertidor.llm.capabilities import openrouter_capabilities, pick_structured_method
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-PROVIDERS = ("openrouter", "google")
+PROVIDERS = ("openrouter", "google", "kostra")
 
 # Parámetros de generación por rol (temperatura baja donde importa la fidelidad a los datos).
 # reasoning: los modelos de razonamiento gratuitos pueden gastar todos los tokens de salida
@@ -28,7 +28,9 @@ ROLE_PARAMS: dict[str, dict[str, Any]] = {
     "job": {"temperature": 0.0, "max_tokens": 2048, "reasoning": {"enabled": False}},
     "generator": {"temperature": 0.1, "top_p": 0.9, "max_tokens": 8192, "reasoning": {"enabled": False}},
     "refiner": {"temperature": 0.2, "max_tokens": 4096, "reasoning": {"effort": "low"}},
-    "escalation": {"temperature": 0.0, "max_tokens": 2048, "reasoning": {"effort": "low"}},
+    # Con razonamiento, sus tokens cuentan en max_tokens: con 2048 DeepSeek V4.1 Flash devolvió el
+    # juicio vacío (finish_reason=length). Se cobra lo usado, no el máximo
+    "escalation": {"temperature": 0.0, "max_tokens": 4096, "reasoning": {"effort": "low"}},
 }
 
 
@@ -78,6 +80,17 @@ def google_thinking_level(role: str) -> str | None:
         return None
     if reasoning.get("enabled") is False:
         return "minimal"
+    return reasoning.get("effort")
+
+
+def reasoning_effort(role: str) -> str | None:
+    """Equivalente del razonamiento del rol en APIs compatibles con OpenAI (reasoning_effort).
+    En Kostra el valor por defecto es el más alto, así que se envía siempre"""
+    reasoning = ROLE_PARAMS[role].get("reasoning")
+    if not reasoning:
+        return None
+    if reasoning.get("enabled") is False:
+        return "none"
     return reasoning.get("effort")
 
 
@@ -132,6 +145,24 @@ def build_chat_model(
             rate_limiter=limiter,
         )
 
+    if spec.provider == "kostra":
+        if not settings.kostra_api_key:
+            raise ModelConfigError("Falta KOSTRA_API_KEY en las variables de entorno.")
+        from langchain_openai import ChatOpenAI
+
+        return ChatOpenAI(
+            model=spec.model,
+            api_key=settings.kostra_api_key,
+            base_url=settings.kostra_base_url,
+            temperature=params["temperature"],
+            top_p=params.get("top_p"),
+            max_tokens=params["max_tokens"],
+            reasoning_effort=reasoning_effort(role),
+            max_retries=retries,
+            timeout=settings.llm_timeout,
+            rate_limiter=limiter,
+        )
+
     raise ModelConfigError(f"Proveedor desconocido: '{spec.provider}'. Use: {', '.join(PROVIDERS)}")
 
 
@@ -143,6 +174,10 @@ def resolve_structured_method(
     """Método de salida estructurada para un modelo. None = el predeterminado del proveedor"""
     if override:
         return override
+    if spec.provider == "kostra":
+        # Kostra no publica qué soporta cada modelo; se usan herramientas y, si fallan,
+        # <ROL>_STRUCTURED_METHOD=json_mode (ver check-models)
+        return "function_calling"
     if spec.provider != "openrouter":
         return None
     caps = capabilities if capabilities is not None else openrouter_capabilities()

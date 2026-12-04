@@ -284,10 +284,15 @@ def quality(events: list[dict], runs: list[RunRecord]) -> dict:
 
 def _cv_sets(cv: dict) -> dict[str, set[str]]:
     work = cv.get("work_history") or []
+    # Los proyectos cuentan como cargos y sus logros como responsabilidades; las salidas guardadas
+    # antes de la sección de proyectos no traen la clave
+    projects = cv.get("projects") or []
     return {
         "skills": {s.strip().lower() for s in cv.get("technical_skills") or []},
-        "roles": {f"{w.get('company', '')}|{w.get('role', '')}".lower() for w in work},
-        "responsibilities": {r.strip().lower() for w in work for r in w.get("responsibilities") or []},
+        "roles": {f"{w.get('company', '')}|{w.get('role', '')}".lower() for w in work}
+                 | {f"proyecto|{p.get('name', '')}".lower() for p in projects},
+        "responsibilities": {r.strip().lower() for w in work for r in w.get("responsibilities") or []}
+                            | {h.strip().lower() for p in projects for h in p.get("highlights") or []},
     }
 
 
