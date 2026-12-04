@@ -192,3 +192,27 @@ def test_cli_cupo_diario_agotado(monkeypatch, capsys, tmp_path):
 
     assert code == 3
     assert "cupo diario" in capsys.readouterr().out
+
+
+def test_contexto_de_estudiante_y_recorte_de_vinetas(sample_cv):
+    from cvertidor.graph.nodes import context_documents
+    from cvertidor.pipeline import trim_bullets
+    from cvertidor.rag.chunking import create_cv_documents
+    from cvertidor.schemas.cv import Project
+
+    def sections(cv):
+        docs = create_cv_documents(cv)
+        retrieved = [d for d in docs if d.metadata["section"] == "work_history"][:2]
+        return [d.metadata["section"] for d in context_documents(docs, retrieved, cv, [])]
+
+    # Con más cargos que proyectos el contexto es el recuperado más educación e idiomas
+    sample_cv.projects = [Project(name="Tesis", highlights=["Flask"])]
+    assert "projects" not in sections(sample_cv) and "technical_skills" not in sections(sample_cv)
+    # CV de estudiante: todos sus proyectos y sus habilidades, aunque no pasen el filtro de similitud
+    sample_cv.work_history = sample_cv.work_history[:1]
+    sample_cv.projects *= 2
+    assert sections(sample_cv).count("projects") == 2 and "technical_skills" in sections(sample_cv)
+
+    sample_cv.work_history[0].responsibilities = [f"Tarea {x}" for x in "abcdefghij"]
+    assert trim_bullets(sample_cv) == 6
+    assert sample_cv.work_history[0].responsibilities == ["Tarea a", "Tarea b", "Tarea c", "Tarea d"]

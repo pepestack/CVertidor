@@ -28,7 +28,9 @@ ROLE_PARAMS: dict[str, dict[str, Any]] = {
     "job": {"temperature": 0.0, "max_tokens": 2048, "reasoning": {"enabled": False}},
     "generator": {"temperature": 0.1, "top_p": 0.9, "max_tokens": 8192, "reasoning": {"enabled": False}},
     "refiner": {"temperature": 0.2, "max_tokens": 4096, "reasoning": {"effort": "low"}},
-    "escalation": {"temperature": 0.0, "max_tokens": 2048, "reasoning": {"effort": "low"}},
+    # Con razonamiento, sus tokens cuentan en max_tokens: con 2048 DeepSeek V4.1 Flash devolvió el
+    # juicio vacío (finish_reason=length). Se cobra lo usado, no el máximo
+    "escalation": {"temperature": 0.0, "max_tokens": 4096, "reasoning": {"effort": "low"}},
 }
 
 

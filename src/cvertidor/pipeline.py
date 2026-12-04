@@ -20,7 +20,7 @@ from cvertidor.ingestion.pii import MaskResult, mask_pii, scrub_pii, unmask
 from cvertidor.llm.providers import StructuredOutputError, get_structured_model
 from cvertidor.prompts.generation import GENERATION_PROMPT, REVISION_BLOCK, VALIDATION_REVISION_BLOCK
 from cvertidor.prompts.parsing import PARSING_PROMPT
-from cvertidor.schemas.cv import Project, StandardCV, WorkExperience
+from cvertidor.schemas.cv import Certification, Project, StandardCV, WorkExperience
 from cvertidor.text import normalize
 from cvertidor.tracing import untraced
 from cvertidor.validation.checks import MAX_RESPONSIBILITIES, YEAR_RE
@@ -47,6 +47,18 @@ _SECTION_TERMS = {
     "education": re.compile(r"\b(?:educacion|estudios|formacion|titulos?|education|degrees?)\b"),
     "languages": re.compile(r"\b(?:idiomas?|languages?)\b"),
 }
+
+
+# Lo único que la generación puede traducir de una fecha: meses y "Presente" (ver el prompt)
+_ENGLISH_DATE_WORDS = {
+    "january": "enero", "jan": "enero", "february": "febrero", "feb": "febrero", "march": "marzo", "mar": "marzo",
+    "april": "abril", "apr": "abril", "may": "mayo", "june": "junio", "jun": "junio", "july": "julio", "jul": "julio",
+    "august": "agosto", "aug": "agosto", "september": "septiembre", "sep": "septiembre", "sept": "septiembre",
+    "october": "octubre", "oct": "octubre", "november": "noviembre", "nov": "noviembre",
+    "december": "diciembre", "dec": "diciembre", "present": "presente", "current": "presente",
+}
+_ENGLISH_DATE_RE = re.compile(r"\b(" + "|".join(sorted(_ENGLISH_DATE_WORDS, key=len, reverse=True)) + r")\b\.?",
+                              re.IGNORECASE)
 
 
 class InputError(ValueError):
@@ -78,6 +90,13 @@ def _compact(value: str) -> str:
     """Forma comparable de un dato de contacto: sin esquema, espacios ni separadores"""
     value = re.sub(r"(?i)\b(https?://)?(www\.)?", "", value.strip())
     return re.sub(r"[\s()./:-]", "", value).lower()
+
+
+def _canonical_dates(value: str | None) -> str:
+    """Forma comparable de una fecha, con los meses y "Present" en español: "August 2026 – Present"
+    y "Agosto 2026 – Presente" son la misma fecha"""
+    spanish = _ENGLISH_DATE_RE.sub(lambda m: _ENGLISH_DATE_WORDS[m.group(1).lower()], value or "")
+    return re.sub(r"[^a-z0-9]", "", normalize(spanish))
 
 
 def _map_strings(model: BaseModel, fn: Callable[[str], str]) -> BaseModel:
@@ -202,7 +221,7 @@ def _source_role(work: WorkExperience, original: StandardCV) -> WorkExperience |
     if len(same_company) <= 1:
         return next(iter(same_company), None)
     for same in (lambda w: _compact(w.role) == _compact(work.role),
-                 lambda w: _compact(w.duration or "") == _compact(work.duration or "")):
+                 lambda w: _canonical_dates(w.duration) == _canonical_dates(work.duration)):
         if matches := [w for w in same_company if same(w)]:
             return matches[0]
     # Fechas traducidas ("August 2026" por "Agosto 2026"): sirven los años si identifican un solo cargo
@@ -211,17 +230,40 @@ def _source_role(work: WorkExperience, original: StandardCV) -> WorkExperience |
     return by_years[0] if len(by_years) == 1 else None
 
 
+def _unique(matches: list) -> Any:
+    return matches[0] if len(matches) == 1 else None
+
+
 def _source_project(project: Project, original: StandardCV) -> Project | None:
-    """El proyecto del CV original que corresponde a `project`: por nombre, fechas o años,
-    con el mismo criterio que _source_role. None si no se puede saber cuál"""
+    """El proyecto del CV original que corresponde a `project`. A diferencia de un cargo no hay un
+    dato que nunca se traduzca (la empresa), así que se prueba por nombre, por fechas (con los
+    meses traducidos), por organización y años, y por años. None si no se puede saber cuál"""
     candidates = original.projects or []
-    for same in (lambda p: _compact(p.name) == _compact(project.name),
-                 lambda p: bool(project.duration) and _compact(p.duration or "") == _compact(project.duration)):
-        if matches := [p for p in candidates if same(p)]:
-            return matches[0]
+    if exact := [p for p in candidates if _compact(p.name) == _compact(project.name)]:
+        return exact[0]
+    dates = _canonical_dates(project.duration)
+    if dates and (match := _unique([p for p in candidates if _canonical_dates(p.duration) == dates])):
+        return match
     years = set(YEAR_RE.findall(project.duration or ""))
-    by_years = [p for p in candidates if years and set(YEAR_RE.findall(p.duration or "")) == years]
-    return by_years[0] if len(by_years) == 1 else None
+    if not years:
+        return None
+    same_years = [p for p in candidates if set(YEAR_RE.findall(p.duration or "")) == years]
+    if project.organization and (match := _unique(
+            [p for p in same_years if _compact(p.organization or "") == _compact(project.organization)])):
+        return match
+    return _unique(same_years)
+
+
+def _source_certification(cert: Certification, original: StandardCV) -> Certification | None:
+    """La certificación del CV original con el mismo emisor y la misma fecha, si es una sola"""
+    candidates = original.certifications or []
+    if exact := [c for c in candidates if _compact(c.name) == _compact(cert.name)]:
+        return exact[0]
+    if not (cert.issuing_organization and cert.issue_date):
+        return None
+    return _unique([c for c in candidates
+                    if _compact(c.issuing_organization or "") == _compact(cert.issuing_organization)
+                    and _canonical_dates(c.issue_date) == _canonical_dates(cert.issue_date)])
 
 
 def _most_relevant_responsibilities(work: WorkExperience, retrieved_docs: Sequence[Document]) -> list[str]:
@@ -278,10 +320,26 @@ def restore_roles(adapted: StandardCV, original: StandardCV) -> None:
     for work in adapted.work_history:
         if source := _source_role(work, original):
             work.role = source.role
-    # Igual con los nombres de los proyectos, que los modelos también traducen
+    # Igual con los nombres de los proyectos y de las certificaciones, que los modelos también traducen
     for project in adapted.projects or []:
         if source := _source_project(project, original):
             project.name = source.name
+    for cert in adapted.certifications or []:
+        if source := _source_certification(cert, original):
+            cert.name = source.name
+
+
+def trim_bullets(adapted: StandardCV) -> int:
+    """Deja como máximo MAX_RESPONSIBILITIES viñetas por cargo y por proyecto, en el orden del modelo
+    (que las ordena por relevancia). Algunos modelos ignoran el límite del prompt; recortar evita
+    rechazar y regenerar un borrador por eso. Devuelve cuántas viñetas se quitaron"""
+    removed = 0
+    for item, field in [*((w, "responsibilities") for w in adapted.work_history),
+                        *((p, "highlights") for p in adapted.projects or [])]:
+        bullets = getattr(item, field)
+        removed += max(0, len(bullets) - MAX_RESPONSIBILITIES)
+        setattr(item, field, bullets[:MAX_RESPONSIBILITIES])
+    return removed
 
 
 def ensure_db_available(db_url: str) -> None:

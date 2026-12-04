@@ -20,7 +20,7 @@ REGLAS
 - Si un campo del esquema no tiene información suficiente, déjalo vacío.
 - Puedes reordenar, resumir y reformular hechos existentes para destacar su relevancia, pero no agregues alcance, escala, resultados o responsabilidades nuevas.
 - Conserva sin alterar nombres, empresas, cargos, fechas y datos cuantitativos.
-- Escribe en el idioma de salida indicado en <plan>; si no se indica, mantén el idioma del contexto del candidato. Al traducir, conserva sin cambios nombres propios, empresas, cargos, instituciones, títulos de certificaciones y cifras; de las fechas solo pueden traducirse los nombres de meses y "Presente".
+- Escribe en el idioma de salida indicado en <plan>; si no se indica, mantén el idioma del contexto del candidato. Al traducir, conserva sin cambios nombres propios, empresas, cargos, nombres de proyectos, instituciones, títulos de certificaciones y cifras; de las fechas solo pueden traducirse los nombres de meses y "Presente".
 - <plan> define prioridades y énfasis, pero nunca autoriza a agregar información que no esté en el contexto del candidato.
 - La sección "Correcciones confirmadas por el candidato" de <candidate_context>, si existe, es información cierta y tiene prioridad sobre el resto: agrega lo que indique aunque no aparezca en otra parte y elimina lo que pida quitar.
 

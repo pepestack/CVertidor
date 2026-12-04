@@ -67,6 +67,14 @@ def test_traduccion_de_habilidades_y_cifras_equivalentes(sample_cv):
     assert any("Advanced Excel" in i for i in run_checks(draft, source, "en", translate=False))
     assert any("idioma de salida" in i for i in run_checks(draft, source, "es"))
 
+    # Experiencia que el modelo omitió y el código copió del original sin traducir: no cuenta para el idioma
+    copied = ["Responsable del diseño y la operación de los procesos de datos del área de finanzas de la empresa.",
+              "Coordinación con los equipos de negocio para la definición de los indicadores de la gerencia."]
+    draft.work_history[0].responsibilities = list(copied)
+    source.work_history[0].responsibilities += copied
+    assert any("idioma de salida" in i for i in run_checks(draft, source, "en", translate=True))
+    assert run_checks(draft, source, "en", translate=True, restored=copied) == []
+
 
 @pytest.mark.parametrize(
     ("scores", "status"),
@@ -152,6 +160,18 @@ def test_seccion_de_proyectos(sample_cv):
     assert run_checks(draft, original, "es") == []
     assert "## Proyectos\n\n### Sistema de reservas - Instituto Austral (Agosto 2026 – Presente)" in cv_to_markdown(draft)
     assert "<h2>Projects</h2>" in cv_to_html(draft, lang="en")
+
+    # Dos proyectos del mismo año: con los meses traducidos, las fechas siguen identificando a cada uno.
+    # Una certificación traducida se identifica por emisor y fecha
+    two = original.model_copy(deep=True)
+    two.projects.append(Project(name="Inventario en Java", duration="Marzo 2026 – Julio 2026", highlights=["Swing"]))
+    translated = two.model_copy(deep=True)
+    translated.projects[0].name, translated.projects[0].duration = "Booking system", "August 2026 - Present"
+    translated.projects[1].name, translated.projects[1].duration = "Java inventory", "March 2026 - July 2026"
+    translated.certifications[0].name = "Professional Data Engineer (Google Cloud)"
+    restore_roles(translated, two)
+    assert [p.name for p in translated.projects] == ["Sistema de reservas", "Inventario en Java"]
+    assert translated.certifications[0].name == two.certifications[0].name
 
     draft.projects.append(Project(name="App de delivery", duration="2023", highlights=[f"Tarea {x}" for x in "abcde"]))
     draft.projects[0].duration = "2021"

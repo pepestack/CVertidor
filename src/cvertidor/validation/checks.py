@@ -69,10 +69,12 @@ def run_checks(
     output_language: str,
     translate: bool = False,
     confirmed: list[str] | None = None,
+    restored: list[str] | None = None,
 ) -> list[str]:
     """Problemas objetivos del CV generado respecto del CV original; vacío si no hay.
     `confirmed`: correcciones de una persona. Su texto cuenta como fuente, y también manda
-    sobre las reglas de forma (extensión e idioma), porque pudo pedirlas expresamente"""
+    sobre las reglas de forma (extensión e idioma), porque pudo pedirlas expresamente.
+    `restored`: texto que el código copió del CV original sin traducir; no cuenta para el idioma"""
     issues = []
     confirmed = confirmed or []
     confirmed_text = " ".join(confirmed)
@@ -139,7 +141,8 @@ def run_checks(
     if any(contains_placeholder(s) or HIDDEN_DATA in s for s in _strings(draft)):
         issues.append("El CV generado contiene marcadores de datos personales sin resolver.")
 
-    language = detect_language(" ".join(prose))
+    restored_set = set(restored or [])
+    language = detect_language(" ".join(p for p in prose if p not in restored_set))
     if not confirmed and language and language != output_language:
         issues.append(f"El CV está escrito en '{language}', pero el idioma de salida es '{output_language}'.")
     return issues
