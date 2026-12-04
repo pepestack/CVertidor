@@ -7,6 +7,32 @@ from cvertidor.schemas.cv import Certification, WorkExperience
 from cvertidor.validation.checks import run_checks, status_from_scores
 
 
+def test_varios_cargos_en_una_misma_institucion(sample_cv):
+    from cvertidor.pipeline import restore_roles
+
+    inst = "Instituto Profesional Cordillera Austral"
+    original = sample_cv.model_copy(update={"work_history": [
+        WorkExperience(company=inst, role="Sistema de reservas", duration="Agosto 2026 – Presente", responsibilities=["Flask"]),
+        WorkExperience(company=inst, role="Inventario en Java", duration="Marzo 2026 – Julio 2026", responsibilities=["Swing"]),
+        WorkExperience(company=inst, role="Dashboard de ventas", duration="Septiembre 2025 – Diciembre 2025",
+                       responsibilities=["Power BI"]),
+    ]}, deep=True)
+
+    # Antes, el cargo y las fechas se emparejaban solo por empresa: ganaba siempre el último cargo
+    draft = original.model_copy(update={"work_history": [
+        WorkExperience(company=inst, role="Reservation system", duration="Agosto 2026 – Presente", responsibilities=["Flask"]),
+        WorkExperience(company=inst, role="Dashboard de ventas", duration="Septiembre 2025 – Diciembre 2025",
+                       responsibilities=["Power BI"]),
+    ]}, deep=True)
+    restore_roles(draft, original)
+    assert [w.role for w in draft.work_history] == ["Sistema de reservas", "Dashboard de ventas"]
+    assert run_checks(draft, original, "es") == []
+
+    # Fechas que no son de ningún cargo de esa institución siguen rechazándose
+    draft.work_history[0].duration = "2024 – 2026"
+    assert any("Las fechas" in issue for issue in run_checks(draft, original, "es"))
+
+
 def test_chequeos_detectan_datos_fuera_del_cv_original(sample_cv):
     fiel = sample_cv.model_copy(deep=True)
     assert run_checks(fiel, sample_cv, "es") == []

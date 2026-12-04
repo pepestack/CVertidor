@@ -48,7 +48,9 @@ def _collect_personal(data: Any) -> None:
         data = data.__dict__
     if isinstance(data, dict):
         if "candidate_name" in data:
-            values = {data.get(f) for f in PERSONAL_FIELDS}
+            # Solo valores de texto: en el esquema de una herramienta (function_calling) la clave
+            # candidate_name existe pero su valor es la definición del campo
+            values = [data.get(f) for f in PERSONAL_FIELDS]
             with _lock:
                 _personal.update(v.strip() for v in values if isinstance(v, str) and len(v.strip()) > 2)
         for value in data.values():

@@ -23,7 +23,7 @@ from cvertidor.prompts.parsing import PARSING_PROMPT
 from cvertidor.schemas.cv import StandardCV, WorkExperience
 from cvertidor.text import normalize
 from cvertidor.tracing import untraced
-from cvertidor.validation.checks import MAX_RESPONSIBILITIES
+from cvertidor.validation.checks import MAX_RESPONSIBILITIES, YEAR_RE
 
 MIN_CV_LENGTH = 50              # Largo minimo de CV
 MIN_JOB_DESC_LENGTH = 30        # Largo minimo de oferta de trabajo
@@ -195,10 +195,20 @@ def removal_requested(section: str, corrections: list[str]) -> bool:
 
 
 def _source_role(work: WorkExperience, original: StandardCV) -> WorkExperience | None:
-    """El cargo del CV original: por empresa y, si la empresa tiene varios, también por cargo"""
+    """El cargo del CV original que corresponde a `work`: por empresa y, si la empresa tiene
+    varios (proyectos de una misma institución, ascensos), por cargo o por fechas.
+    None si no se puede saber cuál: elegir uno al azar mezcla datos de cargos distintos"""
     same_company = [w for w in original.work_history if _compact(w.company) == _compact(work.company)]
-    exact = [w for w in same_company if _compact(w.role) == _compact(work.role)]
-    return next(iter(exact or same_company), None)
+    if len(same_company) <= 1:
+        return next(iter(same_company), None)
+    for same in (lambda w: _compact(w.role) == _compact(work.role),
+                 lambda w: _compact(w.duration or "") == _compact(work.duration or "")):
+        if matches := [w for w in same_company if same(w)]:
+            return matches[0]
+    # Fechas traducidas ("August 2026" por "Agosto 2026"): sirven los años si identifican un solo cargo
+    years = set(YEAR_RE.findall(work.duration or ""))
+    by_years = [w for w in same_company if years and set(YEAR_RE.findall(w.duration or "")) == years]
+    return by_years[0] if len(by_years) == 1 else None
 
 
 def _most_relevant_responsibilities(work: WorkExperience, retrieved_docs: Sequence[Document]) -> list[str]:
@@ -250,12 +260,11 @@ def restore_missing_sections(adapted: StandardCV, original: StandardCV, sections
 
 def restore_roles(adapted: StandardCV, original: StandardCV) -> None:
     """Los cargos se conservan textualmente aunque el CV se traduzca (los modelos los
-    traducen pese a la instrucción); se emparejan por empresa"""
-    roles = {_compact(w.company): w.role for w in original.work_history}
+    traducen pese a la instrucción). Se emparejan con _source_role: con varios cargos en una
+    empresa, un emparejamiento solo por empresa pondría el mismo cargo a todos"""
     for work in adapted.work_history:
-        role = roles.get(_compact(work.company))
-        if role:
-            work.role = role
+        if source := _source_role(work, original):
+            work.role = source.role
 
 
 def ensure_db_available(db_url: str) -> None:

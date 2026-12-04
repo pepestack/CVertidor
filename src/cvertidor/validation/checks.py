@@ -24,7 +24,7 @@ APPROVE_BELOW = {"inventa_datos": 0.15, "omite_requisitos": 0.4}
 REJECT_ABOVE = {"inventa_datos": 0.65, "omite_requisitos": 0.65}
 
 _NUMBER_RE = re.compile(r"\d[\d.,]*\d%?|\d%")
-_YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")
+YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")
 
 
 def _key(text: str) -> str:
@@ -80,18 +80,24 @@ def run_checks(
     source_text = normalize(f"{source_json} {confirmed_text}")
     source_words = set(re.findall(r"[a-z0-9+#]+", source_text))
     source_numbers = _numbers(f"{source_json} {confirmed_text}")
-    confirmed_years = set(_YEAR_RE.findall(confirmed_text))
+    confirmed_years = set(YEAR_RE.findall(confirmed_text))
     confirmed_key = _key(confirmed_text)
 
     companies = {_key(w.company) for w in source.work_history} | {confirmed_key}
-    durations = {_key(w.company): w.duration or "" for w in source.work_history}
+    # Una empresa puede tener varios cargos (proyectos de una institución, ascensos): las fechas
+    # deben calzar con las de alguno de ellos, no con las del último
+    durations: dict[str, list[str]] = {}
+    for w in source.work_history:
+        durations.setdefault(_key(w.company), []).append(w.duration or "")
     for work in draft.work_history:
         if not _matches(work.company, companies):
             issues.append(f"La empresa '{work.company}' no está en el CV original.")
             continue
-        original = next((d for c, d in durations.items() if c == _key(work.company)), None)
-        if original is not None and not set(_YEAR_RE.findall(work.duration or "")) <= set(_YEAR_RE.findall(original)) | confirmed_years:
-            issues.append(f"Las fechas de '{work.company}' ({work.duration}) no coinciden con el CV original ({original}).")
+        originals = durations.get(_key(work.company))
+        years = set(YEAR_RE.findall(work.duration or ""))
+        if originals and not any(years <= set(YEAR_RE.findall(o)) | confirmed_years for o in originals):
+            issues.append(f"Las fechas de '{work.company}' ({work.duration}) no coinciden con el CV original "
+                          f"({' / '.join(originals)}).")
         if not confirmed and len(work.responsibilities) > MAX_RESPONSIBILITIES:
             issues.append(f"'{work.company}' tiene {len(work.responsibilities)} responsabilidades; el máximo es {MAX_RESPONSIBILITIES}.")
 

@@ -28,3 +28,6 @@ def test_sin_claves_no_hay_trazas_y_lo_enviado_va_sin_datos_personales(make_sett
     assert redacted["generation_attempts"] == 2
     # El nombre, ya conocido, también se oculta en lo que se envíe después
     assert tracing.redact(data="Gracias, Ana Pérez Soto") == f"Gracias, {tracing.CANDIDATE}"
+    # El esquema de una herramienta (function_calling) también tiene la clave, con un dict de valor
+    schema = {"properties": {"candidate_name": {"type": "string"}, "location": {"type": "string"}}}
+    assert tracing.redact(data=schema) == schema
