@@ -179,13 +179,13 @@ Las 19 ejecuciones del ciclo anterior cruzan los CV de Sebastián, Valentina y M
 | Progreso por consola y aviso de cada fallo de modelo | A5 | `bbaf7ff` |
 | Modelo de decisión `gemini-decision-1` por REST | A8 | `7fee570` |
 | Presupuesto de tokens por ejecución (`MAX_TOKENS_PER_RUN`, 30.000) | Máximo medido en los benchmarks: 14.921 tokens (`a7e236f5af47`) | `7c5a272` |
-| Emparejar cargo y fechas por cargo, no solo por empresa | Ejecución de prueba con Kostra (fuera de estas carpetas): un CV con varios proyectos en la misma institución, extraídos como cargos, se rechazó en 3 intentos porque cargo y fechas se tomaban del último cargo de la empresa | sin commit |
-| Sección de proyectos (`projects`) separada de la experiencia laboral | Ejecución de prueba con Kostra (fuera de estas carpetas): el requisito "aplicación web completa", demostrado solo en un proyecto, figuraba como ausente; en `comparacion_modelos` ya no figura (`b0bb3025bd94`, `5f1f74651754`) | sin commit |
-| Fechas comparadas con los meses y "Presente" en español al emparejar cargos, proyectos y certificaciones; nombres de proyectos y certificaciones restaurados desde el CV original | A13 | sin commit |
-| El chequeo de idioma no cuenta el texto que el código copió del CV original sin traducir | A12 | sin commit |
-| CV con más proyectos que cargos: todos sus proyectos y sus habilidades van al contexto de la generación | A14; después: `1df84e711183` | sin commit |
-| `max_tokens` del rol `escalation` (juez) de 2.048 a 4.096 | A15; después: `95410baf450f` | sin commit |
-| Recorte a 4 viñetas por cargo o proyecto en vez de rechazar, salvo con correcciones de una persona | A16; después: `95410baf450f` | sin commit |
+| Emparejar cargo y fechas por cargo, no solo por empresa | Ejecución de prueba con Kostra (fuera de estas carpetas): un CV con varios proyectos en la misma institución, extraídos como cargos, se rechazó en 3 intentos porque cargo y fechas se tomaban del último cargo de la empresa | `1e60b5e` |
+| Sección de proyectos (`projects`) separada de la experiencia laboral | Ejecución de prueba con Kostra (fuera de estas carpetas): el requisito "aplicación web completa", demostrado solo en un proyecto, figuraba como ausente; en `comparacion_modelos` ya no figura (`b0bb3025bd94`, `5f1f74651754`) | `52ccafe` |
+| Fechas comparadas con los meses y "Presente" en español al emparejar cargos, proyectos y certificaciones; nombres de proyectos y certificaciones restaurados desde el CV original | A13 | `d5cf901` |
+| El chequeo de idioma no cuenta el texto que el código copió del CV original sin traducir | A12 | `d5cf901` |
+| CV con más proyectos que cargos: todos sus proyectos y sus habilidades van al contexto de la generación | A14; después: `1df84e711183` | `d5cf901` |
+| `max_tokens` del rol `escalation` (juez) de 2.048 a 4.096 | A15; después: `95410baf450f` | `d5cf901` |
+| Recorte a 4 viñetas por cargo o proyecto en vez de rechazar, salvo con correcciones de una persona | A16; después: `95410baf450f` | `d5cf901` |
 
 Antes y después del modelo de decisión (solo las ofertas normales):
 
