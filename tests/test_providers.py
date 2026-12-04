@@ -97,6 +97,18 @@ def test_falta_la_clave_de_google(make_settings):
         build_chat_model(ModelSpec("google", "gemini-x"), "parser", make_settings(google_api_key=None))
 
 
+def test_kostra_compatible_con_openai_y_sin_razonamiento_en_extraccion(make_settings):
+    settings = make_settings(kostra_api_key="k-prueba")
+    parser = build_chat_model(ModelSpec.parse("kostra:deepseek-v4.1-flash-1017"), "parser", settings)
+    assert (parser.model_name, parser.openai_api_base) == ("deepseek-v4.1-flash-1017", "https://ai.kostra.cloud/v1")
+    # Kostra razona al máximo si no se indica: la extracción lo desactiva y el agente usa poco
+    assert parser.reasoning_effort == "none"
+    assert build_chat_model(ModelSpec("kostra", "m"), "refiner", settings).reasoning_effort == "low"
+    assert resolve_structured_method(ModelSpec("kostra", "m")) == "function_calling"
+    with pytest.raises(ModelConfigError, match="KOSTRA_API_KEY"):
+        build_chat_model(ModelSpec("kostra", "m"), "parser", make_settings())
+
+
 @pytest.mark.parametrize(
     ("supported", "method"),
     [

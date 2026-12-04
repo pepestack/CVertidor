@@ -8,7 +8,7 @@ from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Secretos que se copian desde Colab (userdata) al entorno, si se ejecuta en Colab
-COLAB_SECRETS = ("DB_URL", "OPENROUTER_API_KEY", "GOOGLE_API_KEY")
+COLAB_SECRETS = ("DB_URL", "OPENROUTER_API_KEY", "GOOGLE_API_KEY", "KOSTRA_API_KEY")
 
 # Respaldo de los roles de chat: Flash Lite responde 503 (alta demanda) en horas punta
 GEMINI_FALLBACK = "google:gemini-3-flash-preview"
@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     )
     # Opcional: solo si algún rol usa modelos de OpenRouter (openrouter:<modelo>)
     openrouter_api_key: SecretStr | None = Field(default=None, validation_alias="OPENROUTER_API_KEY")
+    # Opcional: solo si algún rol usa modelos de Kostra (kostra:<modelo>), API compatible con OpenAI
+    kostra_api_key: SecretStr | None = Field(default=None, validation_alias="KOSTRA_API_KEY")
+    kostra_base_url: str = Field(default="https://ai.kostra.cloud/v1", validation_alias="KOSTRA_BASE_URL")
     # Opcional: trazas en Langfuse. Sin ambas claves no se envía nada
     langfuse_public_key: str | None = Field(default=None, validation_alias="LANGFUSE_PUBLIC_KEY")
     langfuse_secret_key: SecretStr | None = Field(default=None, validation_alias="LANGFUSE_SECRET_KEY")

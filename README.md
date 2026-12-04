@@ -176,7 +176,7 @@ Lo que escribe una persona en una corrección cuenta como dato confirmado para e
 | Embeddings | `gemini-embedding-2` (768 dimensiones) | `all-MiniLM-L6-v2` local |
 | Decisión | `gemini-decision-1` (Decisions API de Gemini) | Juez |
 
-Cada rol se puede cambiar en `.env` con el formato `proveedor:modelo`, sin tocar el código. [`.env.example`](./.env.example) incluye un perfil con modelos gratuitos de OpenRouter. Pruebe cualquier cambio con `uv run cvertidor check-models`.
+Cada rol se puede cambiar en `.env` con el formato `proveedor:modelo` (proveedores `google`, `openrouter` y `kostra`), sin tocar el código. [`.env.example`](./.env.example) incluye un perfil con modelos gratuitos de OpenRouter y uno de pago con DeepSeek V4.1 Flash en [Kostra](https://ai.kostra.cloud/docs) (API compatible con OpenAI). El modelo de decisión y los embeddings siguen en Gemini. Pruebe cualquier cambio con `uv run cvertidor check-models`.
 
 ## Uso
 
@@ -338,4 +338,5 @@ Con `LANGFUSE_PUBLIC_KEY` y `LANGFUSE_SECRET_KEY` en `.env`, cada invocación es
 - Los PDF escaneados no se leen: no hay OCR.
 - Los límites de uso (`MODEL_RPM`, cupo diario) son del proceso: no conocen otras ejecuciones simultáneas ni el uso ya consumido en el día.
 - Los benchmarks de evidencia usan un solo CV ficticio y pocas repeticiones.
+- Kostra no publica límites de uso numéricos ni su política de retención de prompts, y no confirma qué modelos aceptan herramientas o salida JSON: compruébelo con `check-models`.
 

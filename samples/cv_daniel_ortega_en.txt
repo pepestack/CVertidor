@@ -1,0 +1,116 @@
+CURRICULUM VITAE
+PERSONAL INFORMATION
+
+    Full name: Daniel Esteban Ortega Salinas
+
+    Title: Senior Android Developer
+
+    Location: Viña del Mar, Valparaíso, Chile (open to remote work)
+
+    Phone: +56 9 6789 3412
+
+    Email: daniel.ortega.android@emailficticio.cl
+
+    LinkedIn: linkedin.com/in/dortega-android
+
+    GitHub: github.com/dortega-android
+
+PROFESSIONAL SUMMARY
+
+Senior Android Developer with 8 years of experience building and maintaining native Android applications used by hundreds of thousands of people. Strong background in Kotlin and Java, Jetpack Compose, Clean Architecture and offline-first apps with Room and WorkManager.
+
+I lead feature design end to end, mentor developers, take part in code reviews and handle production incidents. I have worked in Agile teams for distributed clients in Chile and the United States, communicating daily in English.
+
+WORK EXPERIENCE
+
+1. Senior Android Developer
+
+Rutamovil Tecnologías SpA | Remote (clients in the United States)
+
+April 2022 – Present
+
+    Lead the Android team (4 developers) of a field-service app used by technicians to receive work orders, take notes and sync data without network coverage.
+
+    Designed the offline-first architecture: local Room/SQLite database as the source of truth, background synchronization with WorkManager and conflict resolution on the server response.
+
+    Migrated the main screens from XML Views to Jetpack Compose with Material Design 3, keeping ViewModels and unidirectional data flow (StateFlow).
+
+    Wrote and reviewed Room schema migrations across 12 database versions, with automated migration tests.
+
+    Introduced dependency injection with Hilt and split the app into Clean Architecture modules (data, domain, presentation).
+
+    Built the networking layer with Retrofit and OkHttp, including authentication interceptors, retries and request logging for debugging.
+
+    Set up the CI/CD pipeline with GitHub Actions and Gradle: unit tests, instrumented tests, lint and signed release builds uploaded to Google Play internal testing.
+
+    Handled production escalations as the on-call Android owner, using Firebase Crashlytics to locate crashes and shipping hotfixes within the same day.
+
+    Mentored two junior developers through pair programming and weekly code review sessions.
+
+    Applied secure coding practices: encrypted local storage of tokens, certificate pinning and review against the OWASP Mobile Top 10.
+
+2. Android Developer
+
+Banca Digital del Sur S.A. | Santiago, Chile
+
+March 2019 – March 2022
+
+    Developed features for a mobile banking app in Kotlin and Java, including transfers, account statements and push notifications with Firebase Cloud Messaging.
+
+    Replaced callbacks with Kotlin Coroutines and Flow in the payments module.
+
+    Implemented Google Maps and location features to show nearby branches and ATMs.
+
+    Participated in Agile sprints, code reviews and security reviews with the bank's security team.
+
+3. Java Backend Developer
+
+Soluciones Informáticas Pacífico Ltda. | Valparaíso, Chile
+
+January 2017 – February 2019
+
+    Built REST APIs in Java with Spring Boot and MySQL for an inventory management system.
+
+    Wrote unit tests with JUnit and took part in releases to on-premise servers.
+
+EDUCATION
+
+    Ingeniería Civil en Informática (Computer Engineering)
+
+    Universidad Costera de Valparaíso | Valparaíso, Chile
+
+    2011 – 2016
+
+CERTIFICATIONS
+
+    Associate Android Developer – Google (2020)
+
+    Professional Scrum Master I (PSM I) – Scrum.org (2021)
+
+TECHNICAL SKILLS
+
+    Languages: Kotlin, Java, SQL.
+
+    Android: Jetpack Compose, Android Views, Material Design, ViewModel, StateFlow, Kotlin Coroutines and Flow, Room, SQLite, WorkManager, Navigation.
+
+    Architecture: Clean Architecture, MVVM, unidirectional data flow, modularization.
+
+    Dependency injection: Hilt, Dagger.
+
+    Networking: Retrofit, OkHttp, REST APIs.
+
+    Tooling and CI/CD: Gradle, GitHub Actions, Android Lint, JUnit, Espresso, Firebase Crashlytics.
+
+    Backend: Spring Boot, MySQL.
+
+LANGUAGES
+
+    Spanish: Native.
+
+    English: Advanced (C1) – daily meetings, technical writing and code reviews with US-based teams.
+
+INTERESTS
+
+    Surfing in Reñaca on weekends.
+
+    Contributor to an open-source Android library for date pickers.

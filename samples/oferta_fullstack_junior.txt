@@ -1,0 +1,50 @@
+Desarrollador/a Full Stack Junior – Equipo de producto con IA
+
+Somos una empresa de remates de propiedades y autos con más de 40 años en el mercado chileno. Hoy estamos redefiniendo cómo se transan, con tecnología de punta y el mayor volumen de transacciones reales del país, construyendo nuestra propia plataforma AI-powered. No buscamos vender, sino empoderar a nuestros clientes con transparencia total y eliminar las fricciones de los procesos actuales.
+
+Cómo trabajamos
+Somos un equipo de producto de 10 personas: ágil, capaz, joven y muy entretenido.
+Desarrollamos full AI: todo el equipo trabaja día a día con Claude Code, y la IA es parte central de cómo diseñamos, construimos y revisamos software. Acá vas a aprender a desarrollar como se hará en los próximos años, no como se hacía antes.
+
+Tu rol
+- Desarrollar full stack: no nos encasillamos en un solo stack. Buscamos a alguien que se adapte rápido, proponga mejoras y no le asuste saltar entre tecnologías.
+- Participar en todo el ciclo del producto: definición, diseño, implementación y mejora continua, con un alto sentido de accountability.
+- Proponer buenas prácticas junto al resto del equipo de Ingeniería, incluyendo cómo sacarle el máximo partido a la IA en nuestro trabajo.
+
+A quién buscamos
+Buscamos un/a desarrollador/a junior, de 0 a 2 años de experiencia, que quiera crecer rápido en un equipo que desarrolla con IA. Puedes venir recién egresado/a, con práctica profesional, freelance o proyectos propios. También estamos abiertos a estudiantes que quieran hacer su trabajo de título con nosotros.
+
+Requisitos
+- Título, egreso o último año de Ingeniería en Computación, Informática o carrera afín.
+- Manejo de al menos un lenguaje para backend o frontend: Python o TypeScript/JavaScript.
+- Bases de SQL y bases de datos relacionales.
+- Experiencia construyendo o consumiendo APIs REST.
+- Manejo de Git y trabajo con pull requests.
+- Haber construido al menos una aplicación web completa (frontend y backend), aunque sea un proyecto universitario o propio.
+- Experiencia usando herramientas de IA para programar (Claude Code, Cursor, Copilot u otras).
+
+Además buscamos
+- Interés genuino en el impacto que generas.
+- Hambre de aprendizaje e innovación.
+- Vocación de servicio, tanto con clientes externos como con procesos internos.
+- Alto estándar y preocupación por la calidad de lo que construyes.
+
+Suma puntos si...
+- Has trabajado con FastAPI, Postgres, Next.js, React o Vue.
+- Has desplegado algo en la nube (GCP, AWS u otra).
+- Has escrito tests automatizados.
+- Tienes un GitHub o portafolio con proyectos que puedas mostrar.
+- Te interesa el negocio inmobiliario, automotriz o de remates.
+
+Compensación, beneficios y condiciones
+- $1,7 - $2 millones líquidos (según experiencia).
+- Contrato indefinido.
+- Un día libre en el mes de tu cumpleaños.
+- Un día libre semestral para lo que necesites.
+- Cuatro semanas de teletrabajo al año.
+- 50% de financiamiento en tu gasto de estacionamiento.
+
+Condiciones laborales
+- Jornada full-time, de 8:30 a 18:30.
+- Modalidad híbrida: remoto lunes y viernes, presencial martes, miércoles y jueves en nuestra oficina.
+- Planificamos el trabajo para desconectarnos los viernes a las 15:00 si no hay urgencias.
