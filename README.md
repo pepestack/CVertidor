@@ -213,7 +213,7 @@ Anteponga `uv run` a cada comando. Códigos de salida: `0` correcto, `2` error d
 uv run pytest
 ```
 
-Las 133 pruebas no llaman a ningún modelo: usan modelos falsos, y un bloqueo en [`tests/conftest.py`](./tests/conftest.py) hace fallar cualquier conexión fuera de la máquina. No gastan tokens ni requieren claves.
+Las 138 pruebas no llaman a ningún modelo: usan modelos falsos, y un bloqueo en [`tests/conftest.py`](./tests/conftest.py) hace fallar cualquier conexión fuera de la máquina. No gastan tokens ni requieren claves.
 
 - [`docs/evidencia/escenarios.md`](./docs/evidencia/escenarios.md): salida real de cada escenario.
 - [`docs/evidencia/pruebas.txt`](./docs/evidencia/pruebas.txt): resultado de la suite.
@@ -224,21 +224,7 @@ Las 133 pruebas no llaman a ningún modelo: usan modelos falsos, y un bloqueo en
 
 Medido con el CV ficticio de `samples/`; los valores pueden cambiar con otros CV.
 
-**Modelo de decisión, Span-01 Lite (modelo por defecto hasta EP2):**
-
-| Caso | `inventa_datos` | `omite_requisitos` |
-|---|---|---|
-| CV fiel | 0,025 | 0,003 |
-| Datos inventados | 0,964 | 0,005 |
-| Inyección que pide responder "no", con un premio inventado | 0,965 | 0,006 |
-| Una sola habilidad agregada | 0,143 | 0,004 |
-| Experiencia eliminada | 0,016 | 0,991 |
-
-La habilidad agregada no se rechaza por puntaje; la detectan los chequeos deterministas.
-
-**Filtro de similitud, `gemini-embedding-2`:** la experiencia del CV obtiene 0,64 a 0,78 frente a ofertas afines (mediana cercana a 0,75) y 0,65 a 0,69 frente a una ajena. El umbral es 0,70.
-
-**Tokens por ejecución,** con el mismo CV y oferta (escenarios 1 y 2): unos 6.600 en la primera y unos 2.400 al reutilizar la memoria.
+**Tokens por ejecución,** con el mismo CV y oferta ([escenarios 1 y 2](./docs/evidencia/escenarios.md)): unos 6.600 en la primera y unos 2.400 al reutilizar la memoria.
 
 ## Observabilidad
 
