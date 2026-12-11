@@ -1,0 +1,54 @@
+{
+  "technical_skills": [
+    "Python",
+    "SQL (BigQuery, PostgreSQL, SQL Server, MySQL)",
+    "Bash",
+    "Google Cloud Platform (BigQuery, Cloud Storage, Cloud Functions)",
+    "DBT",
+    "Apache Airflow",
+    "Docker (Básico)",
+    "Git/GitHub",
+    "Power BI",
+    "Looker",
+    "Tableau",
+    "Excel Avanzado",
+    "Gemini API",
+    "GitHub Copilot",
+    "ChatGPT Enterprise",
+    "VS Code"
+  ],
+  "work_history": [
+    {
+      "company": "Grupo Financiero e Inversiones del Pacífico S.A.",
+      "role": "Data Engineer & Controller de Procesos de Datos",
+      "responsibilities": [
+        "Liderar mesas de trabajo conjuntas entre los equipos de Tecnología (IT) y las unidades de Negocio/Finanzas para levantar requerimientos analíticos e identificaciones de fuentes de información.",
+        "Construir y mantener tableros de control ejecutivos e interactivos en Power BI y Looker para el seguimiento de KPIs de ventas, margen financiero, fuga de clientes y eficiencia operacional.",
+        "Documentar exhaustivamente el diccionario de datos corporativo y definir políticas de gobierno y permisos de acceso según roles de usuario (RBAC).",
+        "Monitorear diariamente el correcto flujo y la calidad de las cargas masivas mediante DAGs de Apache Airflow, detectando anomalías en tiempo real y garantizando la integridad operacional."
+      ]
+    },
+    {
+      "company": "Servicios Logísticos y Retail Cono Sur",
+      "role": "Analista Senior de Datos & Business Intelligence",
+      "responsibilities": [
+        "Análisis de datos históricos de demanda para apoyar la planificación de inventarios mediante modelos estadísticos descriptivos."
+      ]
+    },
+    {
+      "company": "Consultores de Gestión y Operaciones Ltda.",
+      "role": "Analista Junior de Procesos & Métricas",
+      "responsibilities": [
+        "Levantamiento, mapeo y documentación de procesos de negocio utilizando la notación BPMN en Bizagi."
+      ]
+    },
+    {
+      "company": "Banco de Inversiones Global",
+      "role": "Práctica Profesional – Área de Control de Gestión",
+      "responsibilities": [
+        "Elaboración de presentaciones ejecutivas mensuales en PowerPoint para la revisión de presupuestos departamentales."
+      ]
+    }
+  ],
+  "projects": []
+}
