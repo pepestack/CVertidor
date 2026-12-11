@@ -22,7 +22,7 @@ OUTCOME_COLORS = {"saved": "#0aac23", "chat_reply": "#257de0", "paused": "#fbb31
                   "error": "#dc3c3d", "unknown": "#9c9c9c"}
 OUTCOME_LABELS = {"saved": "guardado", "chat_reply": "respuesta de chat", "paused": "en pausa",
                   "discarded": "descartado", "error": "error", "unknown": "desconocido"}
-THRESHOLD = 0.5  # umbral de rechazo del modelo de decisión
+THRESHOLD = 0.65  # umbral de rechazo del modelo de decisión
 
 st.set_page_config(page_title="CVertidor · Monitoreo", layout="wide")
 
