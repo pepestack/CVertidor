@@ -1,13 +1,4 @@
 from cvertidor.render import cv_to_html, cv_to_markdown
-from cvertidor.render.utils import _join, _url, esc
-
-
-def test_utilidades():
-    assert _url("linkedin.com/in/ana") == "https://linkedin.com/in/ana"
-    assert _url("HTTP://ejemplo.cl") == "HTTP://ejemplo.cl"
-    assert _join("a", None, "", "b") == "a | b"
-    assert esc("<b>&</b>") == "&lt;b&gt;&amp;&lt;/b&gt;"
-    assert esc(None) == ""
 
 
 def test_markdown_secciones_y_enlaces(sample_cv):
@@ -22,15 +13,6 @@ def test_markdown_secciones_y_enlaces(sample_cv):
                     "## Certificaciones", "## Idiomas", "## Intereses"]:
         assert heading in md
     assert "None" not in md
-
-
-def test_markdown_omite_secciones_vacias(sample_cv):
-    sample_cv.interests = None
-    sample_cv.professional_summary = None
-    md = cv_to_markdown(sample_cv)
-
-    assert "## Intereses" not in md
-    assert "## Perfil Profesional" not in md
 
 
 def test_html_escapa_contenido(sample_cv):

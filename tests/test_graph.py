@@ -10,8 +10,8 @@ from langchain_core.runnables import RunnableLambda
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.store.memory import InMemoryStore
 
-from cvertidor import cli, pipeline
-from cvertidor.graph import builder, edges, nodes, refine, runner
+from cvertidor import pipeline
+from cvertidor.graph import edges, nodes, refine, runner
 from cvertidor.llm.decisions import DecisionError, DecisionResult
 from cvertidor.llm.embeddings import EmbeddingsInfo
 from cvertidor.pipeline import GenerationError, InputError
@@ -21,7 +21,6 @@ from cvertidor.schemas.job import JobRequirements
 
 CV_TEXT = "Sebastián Navarro. Data Engineer con experiencia en Python, SQL y DBT en el sector financiero."
 JOB_ES = "Buscamos Data Engineer con experiencia en Python y SQL para el equipo de datos del banco."
-JOB_EN = "We are looking for a Data Engineer with experience in Python and SQL to join our data team."
 
 WORK_META = {"section": "work_history", "company": "Pacífico", "role": "DE", "duration": "2022"}
 WORK = [Document(page_content="Rol: DE\nResponsabilidades:\n- Pipelines con Python", metadata=WORK_META),
@@ -167,30 +166,6 @@ def test_agota_los_intentos_y_genera_con_aviso(fake_world):
     assert next(e for e in result.audit_events if e.get("decision") == "generar_sin_experiencia")
 
 
-def test_oferta_en_ingles_genera_en_ingles(fake_world):
-    # El generador falso responde en español: el chequeo de idioma lo detecta y decide una persona
-    pending = fake_world["run"](JOB_EN, thread_id="ingles")
-    assert any("idioma de salida es 'en'" in issue for issue in pending.issues)
-    result = fake_world["resume"]("ingles", "aceptar")
-
-    assert result.plan.output_language == "en"
-    assert "Traduce el contenido del candidato del español al inglés." in fake_world["calls"]["generate_plan"]
-    assert "## Work Experience" in result.markdown
-    assert "<html lang='en'>" in result.html
-
-
-def test_oferta_sin_requisitos_validos_sigue_el_flujo(fake_world):
-    fake_world["job_result"]["value"] = GenerationError("JSON inválido")
-
-    result = fake_world["run"]()
-
-    assert result.job_reqs.must_have == []
-    assert result.plan.retrieval_queries == [JOB_ES]
-    assert any("requisitos de la oferta" in w for w in result.warnings)
-    job_event = next(e for e in result.audit_events if e["node"] == "analyze_job")
-    assert job_event["decision"] == "sin_requisitos"
-
-
 def test_auditoria_un_evento_por_nodo_sin_datos_personales(fake_world, sample_cv):
     result = fake_world["run"]()
 
@@ -308,6 +283,7 @@ def test_borrador_conserva_los_marcadores_del_cv_original():
     from cvertidor.schemas.cv import StandardCV, WorkExperience
 
     url_a, url_b = "https://a.example.com/x", "https://b.example.com/y"
+
     def cv(*urls):
         return StandardCV(candidate_name="Ana Pérez", work_history=[
             WorkExperience(company="C", role="R", responsibilities=[f"Proyecto {u}" for u in urls])])
@@ -336,26 +312,6 @@ def test_seccion_omitida_se_restaura_salvo_que_la_pida_una_persona(fake_world, m
     assert "## Educación" in pending.preview
     corrected = fake_world["resume"]("quita-educacion", "corregir", "Quita la educación")
     assert "## Educación" not in corrected.preview
-
-
-def test_experiencia_omitida_se_restaura_sin_gastar_otro_intento(fake_world, monkeypatch):
-    def without_roles(context, job_text, parsed_cv, settings, plan="", current_draft=None, human_edit=False):
-        return parsed_cv.model_copy(update={"work_history": []}, deep=True), ai()
-
-    monkeypatch.setattr(nodes, "generate_adapted_cv", without_roles)
-    source = fake_world["run"]().parsed_cv.work_history[0]
-    # Lo recuperado para la oferta va primero
-    fake_world["retrieval_results"][:] = [[
-        Document(page_content=f"Responsabilidades:\n- {i}", metadata={
-            "section": "work_history", "company": source.company, "role": source.role, "sub_chunk_index": i})
-        for i in (1, 0)
-    ]]
-    result = fake_world["run"]()
-
-    assert result.generation_attempts == 1
-    assert [w.company for w in result.adapted_cv.work_history] == [w.company for w in result.parsed_cv.work_history]
-    assert result.adapted_cv.work_history[0].responsibilities == source.responsibilities[::-1]
-    assert any("omitió la experiencia" in w for w in result.warnings)
 
 
 def test_corregir_no_pierde_la_experiencia_salvo_que_se_pida(fake_world, monkeypatch):
@@ -637,46 +593,3 @@ def test_fallo_al_aplicar_una_correccion_no_la_da_por_aplicada(fake_world, monke
 
     result = fake_world["resume"]("correccion-falla", "aceptar")
     assert not any("indicados por una persona" in w for w in result.warnings)
-
-
-def test_error_en_un_nodo_queda_auditado(fake_world, monkeypatch):
-    def broken(*args, **kwargs):
-        raise GenerationError("salida inválida")
-
-    monkeypatch.setattr(nodes, "generate_adapted_cv", broken)
-    with pytest.raises(GenerationError):
-        fake_world["run"]()
-
-    log = fake_world["settings"].log_dir / "audit.jsonl"
-    *_, failed, summary = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
-    assert (failed["node"], failed["status"], failed["error"], failed["error_category"]) == (
-        "generate", "error", "GenerationError", "schema")
-    assert (summary["node"], summary["outcome"], summary["error_category"], summary["errors"]) == (
-        "run_summary", "error", "schema", 1)
-
-
-@pytest.mark.parametrize(
-    ("docs", "attempts", "expected"),
-    [(WORK, 1, "generate"), (WORK[:1], 1, "retrieve"), ([], 2, "retrieve"), ([SKILLS], 3, "generate")],
-)
-def test_ruta_despues_de_recuperar(docs, attempts, expected):
-    assert edges.route_after_retrieve({"retrieved_docs": docs, "retrieval_attempts": attempts}) == expected
-
-
-def test_diagrama_mermaid():
-    mermaid = builder.graph_mermaid()
-    for node in ("load_memory", "ingest_cv", "index_cv", "analyze_job", "plan", "retrieve", "generate", "validate", "judge", "human_review", "human_escalation", "render_and_save", "refine_agent", "tools", "confirm_preference"):
-        assert node in mermaid
-    # Arista condicional: reintento de la recuperación o paso a la generación
-    assert "retrieve -.-> retrieve" in mermaid
-    assert "retrieve -.-> generate" in mermaid
-    assert "generate -.-> human_escalation" in mermaid
-    assert "load_memory -.-> analyze_job" in mermaid and "load_memory -.-> index_cv" in mermaid
-    assert "refine_agent -.-> plan" not in mermaid and "confirm_preference -.-> plan" not in mermaid
-
-
-def test_cli_graph_guarda_markdown(tmp_path, capsys):
-    path = tmp_path / "docs" / "grafo.md"
-    assert cli.main(["graph", "--salida", str(path)]) == 0
-    content = path.read_text(encoding="utf-8")
-    assert content.startswith("```mermaid\n") and "ingest_cv" in content

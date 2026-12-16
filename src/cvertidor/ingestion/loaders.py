@@ -65,14 +65,3 @@ def load_text(path: str | Path) -> str:
         hint = " Si es un PDF escaneado (solo imágenes), no tiene texto extraíble; no se aplica OCR." if extension == ".pdf" else ""
         raise DocumentLoadError(f"El archivo {path.name} no contiene texto extraíble.{hint}")
     return text
-
-
-def read_input(value: str | Path) -> str:
-    """Acepta una ruta a un archivo soportado o el texto directamente"""
-    if isinstance(value, Path):
-        return load_text(value)
-    candidate = value.strip()
-    looks_like_path = "\n" not in candidate and candidate.lower().endswith(SUPPORTED_EXTENSIONS)
-    if looks_like_path:
-        return load_text(candidate)
-    return normalize_whitespace(value)

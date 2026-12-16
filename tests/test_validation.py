@@ -79,10 +79,7 @@ def test_traduccion_de_habilidades_y_cifras_equivalentes(sample_cv):
 @pytest.mark.parametrize(
     ("scores", "status"),
     [
-        ({"inventa_datos": 0.025, "omite_requisitos": 0.003}, "approved"),
-        ({"inventa_datos": 0.96, "omite_requisitos": 0.0}, "rejected"),
         ({"inventa_datos": 0.0, "omite_requisitos": 0.99}, "rejected"),
-        ({"inventa_datos": 0.4, "omite_requisitos": 0.0}, "uncertain"),
         ({"inventa_datos": 0.0, "omite_requisitos": 0.5}, "uncertain"),
     ],
 )

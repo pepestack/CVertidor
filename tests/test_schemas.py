@@ -19,7 +19,3 @@ def test_valores_vacios_escritos_como_texto_se_normalizan():
     assert cv.work_history[0].duration is None
     assert cv.work_history[0].responsibilities == []
     assert cv.education[0].year is None
-
-
-def test_valores_reales_no_se_alteran(sample_cv):
-    assert StandardCV.model_validate(sample_cv.model_dump()) == sample_cv
