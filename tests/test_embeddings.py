@@ -6,7 +6,7 @@ from cvertidor.llm.providers import ModelSpec
 
 def test_slug_de_colecciones():
     assert emb.embedding_slug(ModelSpec("openrouter", "nvidia/nemotron-3.5-embed-1b:free")) == "nemotron_3_5_embed_1b"
-    # Se mantiene el nombre de la colección creada por el notebook
+    # El nombre de la colección no debe cambiar: obligaría a indexar de nuevo
     assert emb.embedding_slug(ModelSpec("google", "models/gemini-embedding-2")) == "google"
 
 
@@ -17,7 +17,7 @@ def test_usa_el_proveedor_configurado(make_settings, monkeypatch):
     info = emb.get_embeddings(make_settings(), fallback_factory=lambda: None)
 
     assert info.embeddings is fake
-    # Por defecto Gemini, en la misma colección del notebook (cv_embeddings_google)
+    # Por defecto Gemini, en la colección cv_embeddings_google
     assert info.slug == "google"
     assert info.model == "google:models/gemini-embedding-2"
     assert not info.is_fallback

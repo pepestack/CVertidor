@@ -48,7 +48,7 @@ class Settings(BaseSettings):
     )
 
     db_url: str | None = Field(default=None, validation_alias="DB_URL")
-    # Proveedor principal. API_KEY se mantiene por compatibilidad con el .env original del notebook
+    # Proveedor principal. API_KEY se acepta como nombre alternativo
     google_api_key: SecretStr | None = Field(
         default=None,
         validation_alias=AliasChoices("GOOGLE_API_KEY", "API_KEY"),
@@ -68,10 +68,9 @@ class Settings(BaseSettings):
     # Registro de auditoría local (audit.jsonl), un evento por nodo del grafo
     log_dir: Path = Field(default=Path("logs"), validation_alias="LOG_DIR")
 
-    # Modelos por rol con formato "<proveedor>:<modelo>" (proveedor: google | openrouter).
+    # Modelos por rol con formato "<proveedor>:<modelo>" (proveedor: google | openrouter | kostra).
     # Sin prefijo se asume openrouter. Los fallbacks se separan por comas.
-    # Por defecto todos los roles usan Gemini, el mismo modelo del notebook; el perfil
-    # gratuito de OpenRouter está documentado en .env.example
+    # Por defecto todos los roles usan Gemini; .env.example incluye perfiles de OpenRouter y Kostra
     parser_model: str = "google:gemini-3.1-flash-lite"
     parser_model_fallbacks: str = GEMINI_FALLBACK
     parser_structured_method: str | None = None

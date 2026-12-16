@@ -1,4 +1,4 @@
-"""Prompt de generación del CV adaptado a la oferta: el del notebook más el plan del
+"""Prompt de generación del CV adaptado a la oferta. Incluye el plan del
 nodo `plan` (idioma de salida y prioridades), el recordatorio final de extensión y, si una
 persona o la validación pidieron cambios, el borrador actual para editarlo en vez de reescribirlo."""
 
