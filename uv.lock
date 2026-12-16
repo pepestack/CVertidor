@@ -803,7 +803,6 @@ dependencies = [
     { name = "langchain-huggingface" },
     { name = "langchain-openai" },
     { name = "langchain-postgres" },
-    { name = "langchain-text-splitters" },
     { name = "langfuse" },
     { name = "langgraph" },
     { name = "langgraph-checkpoint-postgres" },
@@ -813,7 +812,6 @@ dependencies = [
     { name = "pydantic-settings" },
     { name = "pypdf" },
     { name = "python-docx" },
-    { name = "python-dotenv" },
     { name = "sentence-transformers" },
 ]
 
@@ -842,7 +840,6 @@ requires-dist = [
     { name = "langchain-huggingface", specifier = ">=1.2" },
     { name = "langchain-openai", specifier = ">=1.7.3" },
     { name = "langchain-postgres", specifier = ">=0.0.18" },
-    { name = "langchain-text-splitters", specifier = ">=1.1" },
     { name = "langfuse", specifier = ">=5.3.0" },
     { name = "langgraph", specifier = ">=1.2.19" },
     { name = "langgraph-checkpoint-postgres", specifier = ">=3.2.0" },
@@ -852,7 +849,6 @@ requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.15" },
     { name = "pypdf", specifier = ">=6.21.4" },
     { name = "python-docx", specifier = ">=1.2.0" },
-    { name = "python-dotenv", specifier = ">=1.2" },
     { name = "sentence-transformers", specifier = ">=6.1" },
 ]
 

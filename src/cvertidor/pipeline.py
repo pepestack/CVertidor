@@ -79,7 +79,7 @@ class StepMetrics:
 
 
 def validate_text(text: str | None, min_length: int, label: str) -> str:
-    """Texto limpio; a diferencia del notebook no se reemplaza por datos de ejemplo"""
+    """Texto sin espacios sobrantes; InputError si está vacío o es muy corto"""
     cleaned = (text or "").strip()
     if len(cleaned) < min_length:
         raise InputError(f"{label} está vacío o tiene menos de {min_length} caracteres.")

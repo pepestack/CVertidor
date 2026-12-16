@@ -1,27 +1,21 @@
 """Métricas de observabilidad calculadas sobre el registro de auditoría (audit.jsonl).
 
-Funciones puras sobre listas de eventos: las usan la CLI (`cvertidor metrics`) y el dashboard.
+Funciones puras sobre listas de eventos: las usa el dashboard (dashboard/app.py).
 Una ejecución se identifica por su run_id y puede tener varias invocaciones (run + resume),
 cada una con su evento run_summary. Los registros anteriores a los resúmenes también se
 pueden analizar: el resultado y la duración se reconstruyen desde los eventos de los nodos.
-
-Un benchmark es una carpeta con:
-    audit.jsonl              eventos de todas sus ejecuciones
-    runs.jsonl               {"run_id", "scenario", ...} por ejecución
-    outputs/<run_id>.json    CV adaptado de cada ejecución (para medir la consistencia)
 """
 
 import json
 import math
 import statistics
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timedelta
-from itertools import combinations
 from pathlib import Path
 from typing import Any
 
-from cvertidor.observability import AUDIT_FILE, SUMMARY_NODE
+from cvertidor.observability import SUMMARY_NODE
 
 # Nodos que esperan a una persona: su duración no es del agente
 HUMAN_NODES = {"human_review", "human_escalation", "confirm_preference"}
@@ -39,24 +33,6 @@ def load_events(path: Path) -> list[dict]:
             with file.open(encoding="utf-8") as f:
                 events += [json.loads(line) for line in f if line.strip()]
     return sorted(events, key=lambda e: (e["ts"], e.get("seq", 0)))
-
-
-@dataclass
-class Bench:
-    events: list[dict]
-    scenarios: dict[str, str]
-    outputs: dict[str, dict]
-    runs: list[dict] = field(default_factory=list)
-
-
-def load_bench(folder: Path) -> Bench:
-    folder = Path(folder)
-    runs_file = folder / "runs.jsonl"
-    runs = [json.loads(line) for line in runs_file.read_text(encoding="utf-8").splitlines() if line.strip()] \
-        if runs_file.exists() else []
-    outputs = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted((folder / "outputs").glob("*.json"))}
-    return Bench(load_events(folder / AUDIT_FILE), {r["run_id"]: r["scenario"] for r in runs if r.get("run_id")},
-                 outputs, runs)
 
 
 # --- Estadística básica --------------------------------------------------------------------
@@ -85,10 +61,6 @@ def describe(values: list[float | None]) -> dict[str, float] | None:
 
 def rate(part: int, total: int) -> float | None:
     return round(part / total, 3) if total else None
-
-
-def jaccard(a: set, b: set) -> float:
-    return len(a & b) / len(a | b) if a | b else 1.0
 
 
 # --- Ejecuciones ---------------------------------------------------------------------------
@@ -282,52 +254,9 @@ def quality(events: list[dict], runs: list[RunRecord]) -> dict:
     }
 
 
-def _cv_sets(cv: dict) -> dict[str, set[str]]:
-    work = cv.get("work_history") or []
-    # Los proyectos cuentan como cargos y sus logros como responsabilidades; las salidas guardadas
-    # antes de la sección de proyectos no traen la clave
-    projects = cv.get("projects") or []
-    return {
-        "skills": {s.strip().lower() for s in cv.get("technical_skills") or []},
-        "roles": {f"{w.get('company', '')}|{w.get('role', '')}".lower() for w in work}
-                 | {f"proyecto|{p.get('name', '')}".lower() for p in projects},
-        "responsibilities": {r.strip().lower() for w in work for r in w.get("responsibilities") or []}
-                            | {h.strip().lower() for p in projects for h in p.get("highlights") or []},
-    }
-
-
-def consistency(runs: list[RunRecord], scenarios: dict[str, str], outputs: dict[str, dict]) -> dict:
-    """Por escenario (mismo CV y oferta repetidos): cuánto se parecen las salidas entre sí"""
-    by_scenario: dict[str, list[RunRecord]] = defaultdict(list)
-    for r in runs:
-        if r.run_id in scenarios:
-            by_scenario[scenarios[r.run_id]].append(r)
-
-    result = {}
-    for scenario, group in sorted(by_scenario.items()):
-        sets = [_cv_sets(outputs[r.run_id]) for r in group if r.run_id in outputs]
-        pairs = list(combinations(sets, 2))
-        verdicts = Counter(r.final_verdict for r in group)
-        score_names = sorted({name for r in group for name in r.scores})
-        result[scenario] = {
-            "runs": len(group),
-            "outputs": len(sets),
-            # Similitud de Jaccard promedio entre cada par de salidas (1 = idénticas)
-            "jaccard": {key: round(statistics.fmean(jaccard(a[key], b[key]) for a, b in pairs), 3) if pairs else None
-                        for key in ("skills", "roles", "responsibilities")},
-            "verdict_stability": rate(verdicts.most_common(1)[0][1], len(group)) if group else None,
-            "outcomes": dict(Counter(r.outcome for r in group)),
-            "seconds": describe([r.seconds for r in group]),
-            "output_tokens": describe([r.output_tokens for r in group]),
-            "scores": {name: describe([r.scores.get(name) for r in group]) for name in score_names},
-        }
-    return result
-
-
-def summarize(events: list[dict], scenarios: dict[str, str] | None = None,
-              outputs: dict[str, dict] | None = None) -> dict[str, Any]:
+def summarize(events: list[dict]) -> dict[str, Any]:
     runs = build_runs(events)
-    report = {
+    return {
         "runs": {"total": len(runs), "by_mode": dict(Counter(r.mode for r in runs)),
                  "by_cache": dict(Counter(r.cache for r in runs if r.cache))},
         "latency": latency(events, runs),
@@ -335,85 +264,3 @@ def summarize(events: list[dict], scenarios: dict[str, str] | None = None,
         "errors": errors(events, runs),
         "quality": quality(events, runs),
     }
-    if scenarios:
-        report["consistency"] = consistency(runs, scenarios, outputs or {})
-    return report
-
-
-# --- Texto para la CLI ---------------------------------------------------------------------
-
-def _num(value: float | None, pattern: str = "{:.2f}") -> str:
-    return "-" if value is None else pattern.format(value)
-
-
-def _pct(value: float | None) -> str:
-    return _num(value, "{:.0%}")
-
-
-def _stats_row(label: str, stats: dict | None, pattern: str = "{:.2f}") -> str:
-    if not stats:
-        return f"  {label:<26} sin datos"
-    return (f"  {label:<26} n={stats['n']:<4} p50 {_num(stats['p50'], pattern):>8}  p95 {_num(stats['p95'], pattern):>8}  "
-            f"máx {_num(stats['max'], pattern):>8}  media {_num(stats['mean'], pattern):>8}  std {_num(stats['std'], pattern)}")
-
-
-def format_report(report: dict) -> str:
-    runs, lat, res, err, qual = (report[k] for k in ("runs", "latency", "resources", "errors", "quality"))
-    lines = [
-        f"Ejecuciones: {runs['total']} ({', '.join(f'{k} {v}' for k, v in runs['by_mode'].items()) or 'ninguna'}"
-        f"{'; ' + ', '.join(f'{k} {v}' for k, v in runs['by_cache'].items()) if runs['by_cache'] else ''})",
-        "",
-        "Latencia de extremo a extremo (s)",
-        *(_stats_row(name, stats) for name, stats in lat["runs"].items() if stats),
-        "Latencia por nodo (s)",
-        *(_stats_row(name, stats) for name, stats in lat["nodes"].items()),
-        "",
-        "Recursos",
-        _stats_row("tokens/ejecución", res["tokens_per_run"], "{:.0f}"),
-        _stats_row("llamadas/ejecución", res["model_calls_per_run"], "{:.0f}"),
-        _stats_row("CPU s/ejecución", res["cpu_seconds_per_run"]),
-        f"  memoria máxima             {_num(res['rss_peak_mb'], '{:.0f} MB')}",
-        f"  costo total                {_num(res['cost_usd_total'], 'USD {:.4f}')}"
-        f"{'' if res['cost_usd_total'] is not None else ' (configure MODEL_PRICES para estimarlo)'}",
-        "  tokens por nodo:",
-        *(f"    {node:<24} {t['calls']:>3} llamadas  {t['input_tokens']:>7} entrada  {t['output_tokens']:>6} salida"
-          for node, t in res["tokens_by_node"].items()),
-        "",
-        "Errores",
-        f"  nodos con error    {err['node_errors']} de {err['node_events']} ({_pct(err['node_error_rate'])}); "
-        f"recuperados dentro del nodo: {err['recovered']}",
-        f"  ejecuciones fallidas {err['runs_with_error']} ({_pct(err['run_error_rate'])})",
-    ]
-    if err["by_category"]:
-        lines.append("  por categoría: " + ", ".join(f"{k} {v}" for k, v in err["by_category"].items()))
-        lines.append("  por nodo: " + ", ".join(f"{k} {v}" for k, v in err["by_node"].items()))
-    if err["model_failures"]:
-        lines.append(f"  fallos de modelos (incluye los resueltos por el respaldo): {err['model_failures']}, "
-                     f"cupo diario {err['daily_quota_hits']}")
-        lines.append("    " + ", ".join(f"{k} {v}" for k, v in err["model_failures_by_model"].items()))
-    lines += [
-        "",
-        "Calidad",
-        "  resultados: " + (", ".join(f"{k} {v}" for k, v in qual["outcomes"].items()) or "ninguno"),
-        f"  aprobado al primer intento {_pct(qual['first_pass_approval_rate'])}, "
-        f"aprobado al final {_pct(qual['final_approval_rate'])}",
-        f"  rechazo por chequeos deterministas {_pct(qual['check_rejection_rate'])} de las validaciones",
-        f"  reintentos de recuperación {_pct(qual['retrieval_retry_rate'])}, escalación a una persona {_pct(qual['escalation_rate'])}",
-        _stats_row("intentos generación", qual["generation_attempts"]),
-        _stats_row("cobertura requisitos", qual["skill_coverage"]),
-        *(_stats_row(name, stats, "{:.3f}") for name, stats in qual["scores"].items()),
-    ]
-    for scenario, c in (report.get("consistency") or {}).items():
-        j = c["jaccard"]
-        lines += [
-            "",
-            f"Consistencia: {scenario} ({c['runs']} ejecuciones, {c['outputs']} salidas)",
-            f"  Jaccard habilidades {_num(j['skills'])}, cargos {_num(j['roles'])}, "
-            f"responsabilidades {_num(j['responsibilities'])}",
-            f"  estabilidad del veredicto {_pct(c['verdict_stability'])}; resultados: "
-            + ", ".join(f"{k} {v}" for k, v in c["outcomes"].items()),
-            _stats_row("latencia (s)", c["seconds"]),
-            _stats_row("tokens de salida", c["output_tokens"], "{:.0f}"),
-            *(_stats_row(name, stats, "{:.3f}") for name, stats in c["scores"].items()),
-        ]
-    return "\n".join(lines)

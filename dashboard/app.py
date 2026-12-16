@@ -1,7 +1,7 @@
 """Dashboard de monitoreo de CVertidor.
 
-Lee el registro de auditoría (logs/audit.jsonl) o una carpeta de benchmark y reutiliza las mismas
-métricas que `cvertidor metrics`. Ejecutar desde la raíz del repositorio:
+Lee el registro de auditoría (logs/audit.jsonl) y calcula las métricas con cvertidor.metrics.
+Ejecutar desde la raíz del repositorio:
 
     uv run --group dashboard streamlit run dashboard/app.py
 """
@@ -13,7 +13,8 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from cvertidor.metrics import AUDIT_FILE, HUMAN_NODES, SUMMARY_NODE, build_runs, load_bench, load_events, summarize
+from cvertidor.metrics import HUMAN_NODES, build_runs, load_events, summarize
+from cvertidor.observability import AUDIT_FILE, SUMMARY_NODE
 
 # Paleta: tres primeros tonos categóricos (distinguibles con daltonismo en cualquier par) y
 # colores de estado reservados para los resultados, siempre acompañados de su nombre
@@ -29,32 +30,19 @@ st.set_page_config(page_title="CVertidor · Monitoreo", layout="wide")
 
 # --- Datos ---------------------------------------------------------------------------------
 
-def sources() -> dict[str, Path]:
-    """Fuentes disponibles: el registro en vivo, los benchmarks de evidencia y los benchmarks locales"""
-    found = {"Registro en vivo (logs/audit.jsonl)": Path("logs") / AUDIT_FILE}
-    for evidence in sorted(Path("docs/evidencia/ep3").iterdir()):
-        if (evidence / AUDIT_FILE).exists():
-            found[f"Evidencia: {evidence.name} (docs/evidencia/ep3)"] = evidence
-    for folder in sorted(Path("benchmarks").glob("*"), reverse=True):
-        if (folder / AUDIT_FILE).exists():
-            found[f"Benchmark {folder.name}"] = folder
-    return found
+LOG = Path("logs") / AUDIT_FILE
 
 
 @st.cache_data(ttl=30)
-def load(path: str) -> tuple[list[dict], dict[str, str], dict[str, dict]]:
-    source = Path(path)
-    if source.is_dir():
-        bench = load_bench(source)
-        return bench.events, bench.scenarios, bench.outputs
-    return (load_events(source) if source.exists() else []), {}, {}
+def load(path: str) -> list[dict]:
+    return load_events(Path(path))
 
 
 def start_of(event: dict) -> datetime:
     return datetime.fromisoformat(event["ts"]) - timedelta(seconds=event.get("seconds") or 0)
 
 
-def runs_frame(events: list[dict], scenarios: dict[str, str]) -> pd.DataFrame:
+def runs_frame(events: list[dict]) -> pd.DataFrame:
     starts: dict[str, datetime] = {}
     models: dict[str, set[str]] = {}
     for e in events:
@@ -67,7 +55,7 @@ def runs_frame(events: list[dict], scenarios: dict[str, str]) -> pd.DataFrame:
     for r in build_runs(events):
         rows.append({
             "run_id": r.run_id, "inicio": starts.get(r.run_id), "modo": r.mode, "cache": r.cache or "-",
-            "escenario": scenarios.get(r.run_id, "-"), "resultado": r.outcome,
+            "resultado": r.outcome,
             "resultado_es": OUTCOME_LABELS.get(r.outcome, r.outcome), "segundos": r.seconds,
             "tokens_entrada": r.input_tokens, "tokens_salida": r.output_tokens,
             "tokens": r.input_tokens + r.output_tokens, "llamadas": r.model_calls, "costo_usd": r.cost_usd,
@@ -105,21 +93,17 @@ def table_view(df: pd.DataFrame, label: str = "Ver datos en tabla") -> None:
         st.dataframe(df, width="stretch", hide_index=True)
 
 
-# --- Barra lateral: fuente y filtros ----------------------------------------------------------
+# --- Barra lateral: filtros ----------------------------------------------------------
 
-available = sources()
 st.sidebar.title("CVertidor")
-choice = st.sidebar.selectbox("Fuente de datos", list(available))
-events, scenarios, outputs = load(str(available[choice]))
+events = load(str(LOG))
 if not events:
-    st.info(f"No hay eventos en {available[choice]}. Ejecute el agente o elija un benchmark.")
+    st.info(f"No hay eventos en {LOG}. Ejecute el agente al menos una vez.")
     st.stop()
 
-runs = runs_frame(events, scenarios)
+runs = runs_frame(events)
 first_day, last_day = runs["inicio"].min().date(), runs["inicio"].max().date()
 dates = st.sidebar.date_input("Fechas", (first_day, last_day), min_value=first_day, max_value=last_day)
-selected_scenarios = st.sidebar.multiselect("Escenario", sorted(runs["escenario"].unique()),
-                                            disabled=not scenarios, placeholder="Todos")
 all_models = sorted({m for value in runs["modelos"] for m in value.split(", ") if m})
 selected_models = st.sidebar.multiselect("Modelo", all_models, placeholder="Todos")
 selected_outcomes = st.sidebar.multiselect("Resultado", sorted(runs["resultado_es"].unique()), placeholder="Todos")
@@ -127,8 +111,6 @@ selected_outcomes = st.sidebar.multiselect("Resultado", sorted(runs["resultado_e
 mask = pd.Series(True, index=runs.index)
 if isinstance(dates, tuple) and len(dates) == 2:
     mask &= runs["inicio"].dt.date.between(*dates)
-if selected_scenarios:
-    mask &= runs["escenario"].isin(selected_scenarios)
 if selected_models:
     mask &= runs["modelos"].apply(lambda value: any(m in value.split(", ") for m in selected_models))
 if selected_outcomes:
@@ -140,12 +122,11 @@ if runs.empty:
     st.warning("Ningún resultado con estos filtros.")
     st.stop()
 
-report = summarize(events, {k: v for k, v in scenarios.items() if k in kept} or None,
-                   {k: v for k, v in outputs.items() if k in kept} or None)
+report = summarize(events)
 nodes = nodes_frame(events)
 st.sidebar.caption(f"{len(runs)} ejecuciones · {len(events)} eventos")
 
-tabs = st.tabs(["Resumen", "Latencia", "Recursos", "Calidad y consistencia", "Errores", "Traza de una ejecución"])
+tabs = st.tabs(["Resumen", "Latencia", "Recursos", "Calidad", "Errores", "Traza de una ejecución"])
 
 
 def pct(value: float | None) -> str:
@@ -175,7 +156,7 @@ with tabs[0]:
         x=alt.X("inicio:T", title=None),
         y=alt.Y("segundos:Q", title="Duración (s)"),
         color=outcome_color(),
-        tooltip=["run_id", "escenario", "cache", "resultado_es", alt.Tooltip("segundos:Q", format=".1f"), "tokens", "modelos"],
+        tooltip=["run_id", "cache", "resultado_es", alt.Tooltip("segundos:Q", format=".1f"), "tokens", "modelos"],
     ))
     table_view(runs)
 
@@ -196,25 +177,15 @@ with tabs[1]:
     table_view(pd.DataFrame(report["latency"]["nodes"]).T.reset_index(names="nodo"), "Ver percentiles por nodo")
 
     generated = runs[runs["modo"] == "run"]
-    left, right = st.columns(2)
-    with left:
-        st.subheader("Extremo a extremo: en frío vs con memoria")
-        chart(alt.Chart(generated).mark_tick(thickness=2, size=28).encode(
-            y=alt.Y("cache:N", title=None, sort=["frio", "memoria"]),
-            x=alt.X("segundos:Q", title="Segundos"),
-            color=alt.Color("cache:N", title="Caché", scale=alt.Scale(domain=["frio", "memoria"], range=SERIES[:2])),
-            tooltip=["run_id", "escenario", alt.Tooltip("segundos:Q", format=".1f")],
-        ), height=200)
-        stats = {k: v for k, v in report["latency"]["runs"].items() if v}
-        table_view(pd.DataFrame(stats).T.reset_index(names="grupo"), "Ver percentiles")
-    with right:
-        if scenarios:
-            st.subheader("Por escenario")
-            chart(alt.Chart(generated[generated["escenario"] != "-"]).mark_boxplot(
-                size=18, color=SERIES[0], median={"color": "white"}).encode(
-                y=alt.Y("escenario:N", title=None),
-                x=alt.X("segundos:Q", title="Segundos"),
-            ), height=200)
+    st.subheader("Extremo a extremo: en frío vs con memoria")
+    chart(alt.Chart(generated).mark_tick(thickness=2, size=28).encode(
+        y=alt.Y("cache:N", title=None, sort=["frio", "memoria"]),
+        x=alt.X("segundos:Q", title="Segundos"),
+        color=alt.Color("cache:N", title="Caché", scale=alt.Scale(domain=["frio", "memoria"], range=SERIES[:2])),
+        tooltip=["run_id", alt.Tooltip("segundos:Q", format=".1f")],
+    ), height=200)
+    stats = {k: v for k, v in report["latency"]["runs"].items() if v}
+    table_view(pd.DataFrame(stats).T.reset_index(names="grupo"), "Ver percentiles")
 
 
 # --- Recursos ----------------------------------------------------------------------------------
@@ -250,7 +221,7 @@ with tabs[2]:
             chart(alt.Chart(data).mark_bar(cornerRadiusEnd=4, color=SERIES[0]).encode(
                 x=alt.X("run_id:N", sort=alt.EncodingSortField("inicio"), title=None, axis=alt.Axis(labels=False, ticks=False)),
                 y=alt.Y(f"{field}:Q", title=title),
-                tooltip=["run_id", "escenario", alt.Tooltip(f"{field}:Q", format=".2f")],
+                tooltip=["run_id", alt.Tooltip(f"{field}:Q", format=".2f")],
             ), height=220)
     if generated["costo_usd"].notna().any():
         st.subheader("Costo estimado por ejecución (US$)")
@@ -263,10 +234,10 @@ with tabs[2]:
         st.caption("Costo: configure MODEL_PRICES para estimarlo. Los modelos gratuitos registran tokens sin costo.")
 
 
-# --- Calidad y consistencia -----------------------------------------------------------------------
+# --- Calidad -----------------------------------------------------------------------
 
 with tabs[3]:
-    st.header("Calidad y consistencia")
+    st.header("Calidad")
     quality = report["quality"]
     cols = st.columns(4)
     cols[0].metric("Aprobado al primer intento", pct(quality["first_pass_approval_rate"]))
@@ -310,27 +281,6 @@ with tabs[3]:
             tooltip=[alt.Tooltip("count():Q", title="Ejecuciones")],
         ), height=220)
 
-    consistency = report.get("consistency") or {}
-    if consistency:
-        st.subheader("Consistencia entre repeticiones (Jaccard)")
-        st.caption("Similitud promedio entre cada par de CV generados para la misma oferta: 1 = idénticos.")
-        jac = pd.DataFrame([{"escenario": s, "dimensión": d, "jaccard": v}
-                            for s, c in consistency.items() for d, v in c["jaccard"].items() if v is not None])
-        if not jac.empty:
-            heat = alt.Chart(jac).encode(x=alt.X("dimensión:N", title=None), y=alt.Y("escenario:N", title=None))
-            chart(alt.layer(
-                heat.mark_rect(stroke="white", strokeWidth=2).encode(
-                    color=alt.Color("jaccard:Q", title="Jaccard", scale=alt.Scale(domain=[0, 1], range=["#cce3fd", "#0e3d7e"])),
-                    tooltip=["escenario", "dimensión", alt.Tooltip("jaccard:Q", format=".2f")]),
-                heat.mark_text(fontSize=13).encode(
-                    text=alt.Text("jaccard:Q", format=".2f"),
-                    color=alt.condition("datum.jaccard > 0.55", alt.value("white"), alt.value("#191919"))),
-            ), height=40 * len(consistency) + 40)
-        table_view(pd.DataFrame([{"escenario": s, "ejecuciones": c["runs"], "salidas": c["outputs"],
-                                  **{f"jaccard_{k}": v for k, v in c["jaccard"].items()},
-                                  "estabilidad_veredicto": c["verdict_stability"],
-                                  "latencia_std": (c["seconds"] or {}).get("std")} for s, c in consistency.items()]))
-
 
 # --- Errores -----------------------------------------------------------------------------------
 
@@ -372,7 +322,7 @@ with tabs[4]:
 
 with tabs[5]:
     st.header("Traza de una ejecución")
-    labels = {f"{r.run_id} · {r.escenario if r.escenario != '-' else r.modo} · {r.resultado_es} · {r.segundos:.1f} s": r.run_id
+    labels = {f"{r.run_id} · {r.modo} · {r.resultado_es} · {r.segundos:.1f} s": r.run_id
               for r in runs.sort_values("inicio", ascending=False).itertuples()}
     run_id = labels[st.selectbox("Ejecución", list(labels))]
     trace = nodes[nodes["run_id"] == run_id].sort_values(["inicio", "fin"]).reset_index(drop=True)

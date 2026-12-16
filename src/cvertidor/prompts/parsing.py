@@ -1,8 +1,7 @@
 """Prompt de extracción del CV original a StandardCV.
 
-El notebook invocaba al modelo sin instrucciones; con modelos gratuitos eso hace que
-inventen correo, teléfono, LinkedIn y un resumen profesional. Este prompt lo restringe
-a copiar lo explícito.
+Sin instrucciones, los modelos gratuitos inventan correo, teléfono, LinkedIn y un resumen
+profesional. Este prompt los restringe a copiar lo explícito.
 """
 
 from langchain_core.prompts import ChatPromptTemplate

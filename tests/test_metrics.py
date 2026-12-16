@@ -1,6 +1,3 @@
-import json
-
-from cvertidor import cli
 from cvertidor.metrics import build_runs, percentile, summarize
 
 
@@ -55,21 +52,3 @@ def test_metricas_combinan_invocaciones_y_reconstruyen_registros_sin_resumen():
     assert report["quality"]["check_rejection_rate"] == 0.333
     assert report["resources"]["cost_usd_total"] is None  # b no tiene costo: el total no se estima
     assert "human_review" not in report["latency"]["nodes"]
-
-
-def test_cli_metrics_de_un_benchmark_mide_la_consistencia(tmp_path, capsys):
-    events = [event(run_id, "generate", i, status="ok", seconds=1.0, attempt=1, input_tokens=10, output_tokens=5)
-              for i, run_id in enumerate(("r1", "r2"))]
-    (tmp_path / "audit.jsonl").write_text("\n".join(json.dumps(e) for e in events), encoding="utf-8")
-    (tmp_path / "runs.jsonl").write_text("\n".join(json.dumps({"run_id": r, "scenario": "banco"}) for r in ("r1", "r2")),
-                                         encoding="utf-8")
-    (tmp_path / "outputs").mkdir()
-    for run_id, skills in (("r1", ["Python", "SQL"]), ("r2", ["python", "DBT"])):
-        cv = {"technical_skills": skills, "work_history": [{"company": "X", "role": "DE", "responsibilities": ["a"]}]}
-        (tmp_path / "outputs" / f"{run_id}.json").write_text(json.dumps(cv), encoding="utf-8")
-
-    assert cli.main(["metrics", "--bench", str(tmp_path), "--json"]) == 0
-    consistency = json.loads(capsys.readouterr().out)["consistency"]["banco"]
-    # {python, sql} frente a {python, dbt}: 1 en común de 3
-    assert consistency["jaccard"] == {"skills": 0.333, "roles": 1.0, "responsibilities": 1.0}
-    assert consistency["outputs"] == 2

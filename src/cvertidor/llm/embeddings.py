@@ -27,7 +27,8 @@ class EmbeddingsInfo:
 
 
 def embedding_slug(spec: ModelSpec) -> str:
-    """Nombre corto y estable del modelo. 'google' se mantiene por las colecciones del notebook"""
+    """Nombre corto y estable del modelo. Da nombre a la colección en pgvector:
+    cambiarlo obliga a indexar de nuevo"""
     if spec.provider == "google":
         return "google"
     name = spec.model.split("/")[-1].removesuffix(":free")
@@ -75,7 +76,7 @@ def get_embeddings(
     fallback_factory: Callable[[], Embeddings] = minilm_embeddings,
 ) -> EmbeddingsInfo:
     """Embeddings del proveedor configurado; si fallan (sin red, límite de uso, sin clave)
-    se usa MiniLM local, igual que el fallback del notebook"""
+    se usa MiniLM local"""
     settings = settings or get_settings()
     spec = ModelSpec.parse(settings.embedding_model)
 
