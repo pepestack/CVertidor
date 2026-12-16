@@ -13,7 +13,8 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from cvertidor.metrics import AUDIT_FILE, HUMAN_NODES, SUMMARY_NODE, build_runs, load_events, summarize
+from cvertidor.metrics import HUMAN_NODES, build_runs, load_events, summarize
+from cvertidor.observability import AUDIT_FILE, SUMMARY_NODE
 
 # Paleta: tres primeros tonos categóricos (distinguibles con daltonismo en cualquier par) y
 # colores de estado reservados para los resultados, siempre acompañados de su nombre
